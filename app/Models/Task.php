@@ -30,7 +30,7 @@ class Task extends Model
      * On Customer approval: give every post without a task to the member of the right role
      * (Reel => Editor, others => Designer) with the fewest pending tasks. The SMM can change it later.
      */
-    public static function autoAssign(Calendar $calendar, int $assignedBy): array
+    public static function autoAssign(Calendar $calendar, int $assignedBy, bool $approvedOnly = false): array
     {
         $creators = User::creators();
         $load = static::where('status', 'pending')->selectRaw('assigned_to, COUNT(*) as n')
@@ -43,7 +43,9 @@ class Task extends Model
 
         $created = [];
         // Reels kept for later (client's video not ready) get their task when the Customer approves them
-        $rows = $calendar->items()->doesntHave('task')->where(fn ($q) => $q->whereNull('client_status')->orWhere('client_status', '!=', 'later'));
+        // $approvedOnly: the Customer is still checking the other rows
+        $rows = $calendar->items()->doesntHave('task')->when($approvedOnly, fn ($q) => $q->where('client_status', 'approved'),
+            fn ($q) => $q->where(fn ($w) => $w->whereNull('client_status')->orWhere('client_status', '!=', 'later')));
         foreach ($rows->get() as $item) {
             $roleMembers = $creators->filter(fn ($u) => in_array($u->role, $item->assigneeRoles(), true));
             $pool = $roleMembers->filter(fn ($u) => $brandTeam->contains($u->id) || ! $hasBrands->contains($u->id));
@@ -102,6 +104,21 @@ class Task extends Model
             $this->deadline->isPast() => 'Overdue since '.$this->deadline->format('d M'),
             default => 'Due '.$this->deadline->format('d M'),
         };
+    }
+
+    /** One message per member, however many tasks one approval made */
+    public static function notifyAssignees(array $tasks): void
+    {
+        foreach (collect($tasks)->groupBy('assigned_to') as $mine) {
+            if ($mine->count() === 1) {
+                $mine->first()->notifyAssignee();
+
+                continue;
+            }
+            $lines = $mine->map(fn (Task $task) => '• '.$task->item->typeLabel().' · post date '.$task->item->post_date->format('d M').' · deadline '.$task->deadline->format('d M'));
+            Notify::send([$mine->first()->assignee], $mine->count().' new tasks assigned',
+                $mine->first()->item->calendar->client->name.":\n".$lines->implode("\n"), route('tasks.index'));
+        }
     }
 
     public function notifyAssignee(): void

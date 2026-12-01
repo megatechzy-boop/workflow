@@ -68,9 +68,12 @@ class CalendarDeleteTest extends TestCase
         $this->assertSame(1, Calendar::count());
     }
 
-    public function test_draft_is_still_deleted_by_its_creator(): void
+    public function test_draft_is_deleted_by_its_creator_unless_the_team_has_started_on_a_row(): void
     {
         $this->calendar->update(['status' => CalendarStatus::Draft]);
+        $this->actingAs($this->smm)->delete(route('calendars.destroy', $this->calendar))->assertForbidden(); // a row has a task
+
+        Task::query()->delete();
         $this->actingAs($this->smm)->delete(route('calendars.destroy', $this->calendar))->assertRedirect(route('calendars.index'));
         $this->assertSame(0, Calendar::count());
     }

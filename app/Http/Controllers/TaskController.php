@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CalendarStatus;
 use App\Enums\Permission;
 use App\Models\Calendar;
 use App\Models\Client;
@@ -70,6 +71,9 @@ class TaskController extends Controller
                 $memberId = (int) ($data['assign'][$item->id] ?? 0);
                 if (! $memberId || $item->task?->assigned_to === $memberId) {
                     continue; // empty or same member = nothing changed
+                }
+                if ($calendar->status !== CalendarStatus::ClientApproved && $item->client_status !== 'approved') {
+                    continue; // the Customer has not approved this row yet
                 }
                 // Reel => Video Editor, Post/Carousel => Graphic Designer
                 if (! in_array($creators[$memberId]->role, $item->assigneeRoles(), true)) {

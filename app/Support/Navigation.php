@@ -97,6 +97,7 @@ class Navigation
             $add('Settings', 'Google Business', 'admin.google.index', 'building', 'admin.google.*');
             $add('Settings', 'WhatsApp', 'admin.whatsapp.settings', 'phone', 'admin.whatsapp.*');
             $add('Settings', 'Review templates', 'admin.review-templates.index', 'star', 'admin.review-templates.*');
+            $add('Settings', 'Problem log', 'admin.problems.index', 'clipboard', 'admin.problems.*', \App\Models\Problem::open()->count());
         }
 
         return $items;

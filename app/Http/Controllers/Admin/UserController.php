@@ -5,8 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\ChatMessage;
 use App\Models\Client;
+use App\Models\PointEntry;
+use App\Models\SalaryPayment;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +89,17 @@ class UserController extends Controller
             return back()->with('error', 'You cannot delete yourself.');
         }
 
-        $user->delete();
+        // the database refuses a user with work in the app, but would delete attendance, salary, points and chat without asking
+        $keep = fn () => back()->with('error', "{$user->name} was not deleted: there is work, chat, attendance or salary in this name. Mark the user inactive instead (Edit > Active).");
+        if (Attendance::where('user_id', $user->id)->exists() || SalaryPayment::where('user_id', $user->id)->exists()
+            || PointEntry::where('user_id', $user->id)->exists() || ChatMessage::where('user_id', $user->id)->exists()) {
+            return $keep();
+        }
+        try {
+            $user->delete();
+        } catch (QueryException) {
+            return $keep();
+        }
 
         return redirect()->route('admin.users.index')->with('status', 'User deleted.');
     }

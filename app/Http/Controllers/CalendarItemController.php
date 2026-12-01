@@ -32,9 +32,12 @@ class CalendarItemController extends Controller
         return redirect()->route('calendars.show', $calendar)->with('status', 'Post added.');
     }
 
-    public function edit(Calendar $calendar, CalendarItem $item): View
+    public function edit(Calendar $calendar, CalendarItem $item): View|RedirectResponse
     {
         Gate::authorize('update', $calendar);
+        if ($item->isLocked()) {
+            return $this->locked($calendar);
+        }
 
         return view('calendars.item-form', compact('calendar', 'item'));
     }
@@ -42,6 +45,9 @@ class CalendarItemController extends Controller
     public function update(Request $request, Calendar $calendar, CalendarItem $item): RedirectResponse
     {
         Gate::authorize('update', $calendar);
+        if ($item->isLocked()) {
+            return $this->locked($calendar);
+        }
 
         // Row changed => the Customer has to check it again (the previous comment stays for reference)
         $item->update([...$this->validated($request, $calendar), 'client_status' => null]);
@@ -52,10 +58,19 @@ class CalendarItemController extends Controller
     public function destroy(Calendar $calendar, CalendarItem $item): RedirectResponse
     {
         Gate::authorize('update', $calendar);
+        if ($item->isLocked()) {
+            return $this->locked($calendar);
+        }
 
         $item->delete();
 
         return redirect()->route('calendars.show', $calendar)->with('status', 'Post deleted.');
+    }
+
+    /** Approved by the Customer and given to the team: editing or deleting it here would throw their work away */
+    private function locked(Calendar $calendar): RedirectResponse
+    {
+        return redirect()->route('calendars.show', $calendar)->with('popup', 'This row is approved and the team is working on it, so it cannot be changed here. Use "Need a change?" on its post.');
     }
 
     private function validated(Request $request, Calendar $calendar): array

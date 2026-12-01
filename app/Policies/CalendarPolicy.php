@@ -26,7 +26,8 @@ class CalendarPolicy
             return false; // Social Media Manager: only their brands
         }
         // Drafts: only the creator, Admin and Ops Manager
-        if ($calendar->status === CalendarStatus::Draft && ! $user->seesAllDrafts() && $calendar->created_by !== $user->id) {
+        // (a Designer / Editor with a task in it keeps seeing the own rows: the calendar came back for other rows)
+        if ($calendar->status === CalendarStatus::Draft && ! $user->seesAllDrafts() && $calendar->created_by !== $user->id && ! $user->seesOnlyOwnRows()) {
             return false;
         }
         if ($user->seesOnlyOwnRows()) {
@@ -47,10 +48,10 @@ class CalendarPolicy
         return $user->hasPermission(Permission::ManageCalendars) && $calendar->status === CalendarStatus::Draft;
     }
 
-    /** Draft: whoever may edit it. Any later status: Admin only, and never once a post of it is published */
+    /** Draft without any task: whoever may edit it. Else Admin only, and never once a post of it is published */
     public function delete(User $user, Calendar $calendar): bool
     {
-        if ($this->update($user, $calendar)) {
+        if ($this->update($user, $calendar) && ! $calendar->items()->has('task')->exists()) {
             return true;
         }
 
@@ -71,10 +72,11 @@ class CalendarPolicy
         return $this->update($user, $calendar) && $calendar->items()->exists();
     }
 
-    /** Assign Designers/Editors to the posts of a Customer-approved calendar */
+    /** Assign Designers/Editors to the posts the Customer approved (some rows may still be open) */
     public function assign(User $user, Calendar $calendar): bool
     {
-        return $user->hasPermission(Permission::AssignTasks) && $calendar->status === CalendarStatus::ClientApproved;
+        return $user->hasPermission(Permission::AssignTasks) && ($calendar->status === CalendarStatus::ClientApproved
+            || ($calendar->status === CalendarStatus::ApproverApproved && $calendar->items()->where('client_status', 'approved')->exists()));
     }
 
     /** Ops step: the whole calendar (approve calendar permission) */

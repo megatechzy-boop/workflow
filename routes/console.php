@@ -81,6 +81,9 @@ Artisan::command('billing:reminders', function () {
 })->purpose('Remind Customers about unpaid bills');
 Schedule::call(fn () => Artisan::call('billing:reminders'))->name('billing-reminders')->dailyAt('10:00');
 
+// Settings > Problem log keeps 30 days
+Schedule::call(fn () => App\Support\ProblemLog::prune())->name('problems-prune')->dailyAt('03:30');
+
 // GBP posts that are due (3 tries, then Failed + team alert)
 Artisan::command('gbp:posts', function () {
     $this->info(GbpPublisher::publishDue().' GBP post(s) processed.');

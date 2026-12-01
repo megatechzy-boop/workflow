@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\ProblemLog;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->reportable(fn (Throwable $e) => ProblemLog::exception($e)); // Settings > Problem log (+ the normal log file)
+
         // A form sent from an old tab or tapped twice (already done, or changed meanwhile), or a page left open
         // until the session ran out: the browser goes straight back to the page, which shows a popup, instead of
         // a bare 403 / 419 / 422 page. The status stays the same (nothing was done); opening a page (GET) keeps
@@ -40,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $message = $code === 419
                 ? 'This page was open for too long. Please try again.'
                 : 'This could not be done: it was already done, or it changed meanwhile. The page now shows the latest state.';
+            ProblemLog::refused($request, $code, $e->getMessage());
             $request->session()->flash('popup', $message);
             $back = url()->previous(route('dashboard'));
             if ($upload) { // upload-progress.js opens the page and stops the other files

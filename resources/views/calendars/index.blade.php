@@ -80,7 +80,7 @@
                             <div class="font-semibold truncate">{{ $calendar->client->name }}</div>
                             <div class="text-sm text-gray-600">{{ $calendar->month->format('F Y') }} · {{ $calendar->items_count }} posts</div>
                         </div>
-                        <span class="shrink-0 px-2 py-1 rounded-full text-xs font-semibold {{ $calendar->status->color() }}">{{ $calendar->status->label() }}</span>
+                        <span class="shrink-0 max-w-[55%] px-2.5 py-1 rounded-2xl text-xs font-semibold text-right {{ $calendar->statusColor() }}">{{ $calendar->statusLabel() }}</span>
                     </a>
                 @empty
                     <p class="card p-6 text-center text-gray-500">No calendars yet.</p>
@@ -104,7 +104,7 @@
                                 <td class="px-4 py-3 font-medium">{{ $calendar->client->name }}</td>
                                 <td class="px-4 py-3">{{ $calendar->month->format('F Y') }}</td>
                                 <td class="px-4 py-3">{{ $calendar->items_count }}</td>
-                                <td class="px-4 py-3"><span class="px-2 py-1 rounded text-xs {{ $calendar->status->color() }}">{{ $calendar->status->label() }}</span></td>
+                                <td class="px-4 py-3"><span class="inline-block px-2 py-1 rounded text-xs {{ $calendar->statusColor() }}">{{ $calendar->statusLabel() }}</span></td>
                                 <td class="px-4 py-3 text-right"><a href="{{ route('calendars.show', $calendar) }}" class="text-brand-600 hover:underline">Open</a></td>
                             </tr>
                         @empty

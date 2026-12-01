@@ -48,6 +48,41 @@ class Calendar extends Model
         return $counts;
     }
 
+    /** The Customer approved some rows, the others are still open (quick posts never waited for the Customer) */
+    public function isPartlyApproved(): bool
+    {
+        $rows = $this->items->where('is_quick', false);
+
+        return $this->status !== CalendarStatus::ClientApproved && $rows->contains('client_status', 'approved')
+            && $rows->contains(fn ($i) => $i->client_status !== 'approved');
+    }
+
+    /** "Partially approved · Reel pending, Post revision"; else the plain status */
+    public function statusLabel(): string
+    {
+        if (! $this->isPartlyApproved()) {
+            return $this->status->label();
+        }
+        $open = $this->items->where('is_quick', false)->where('client_status', '!=', 'approved');
+        $parts = [];
+        foreach (['' => 'pending', 'revision' => 'revision', 'later' => 'video later'] as $value => $word) {
+            $rows = $open->filter(fn ($i) => (string) $i->client_status === $value);
+            foreach (PostType::cases() as $type) {
+                if ($rows->contains(fn ($i) => in_array($type, $i->formats(), true))) {
+                    $parts[] = $type->label().' '.$word;
+                }
+            }
+        }
+
+        return ($this->status === CalendarStatus::ApproverApproved ? 'Partially approved' : $this->status->label().' · partially approved')
+            .' · '.implode(', ', $parts);
+    }
+
+    public function statusColor(): string
+    {
+        return $this->status === CalendarStatus::ApproverApproved && $this->isPartlyApproved() ? 'bg-purple-100 text-purple-800' : $this->status->color();
+    }
+
     public function reviews(): HasMany
     {
         return $this->hasMany(CalendarReview::class)->latest('id');

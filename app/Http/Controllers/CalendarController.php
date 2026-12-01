@@ -66,7 +66,7 @@ class CalendarController extends Controller
         $tabs = $months->only($near->all());
         $older = $months->except($near->all());
 
-        $calendars = $base->with('client')->withCount('items')
+        $calendars = $base->with('client', 'items:id,calendar_id,post_types,client_status,is_quick')->withCount('items')
             ->when($month !== 'all', fn ($q) => $q->whereBetween('month', [Carbon::parse($month.'-01')->startOfDay(), Carbon::parse($month.'-01')->endOfMonth()]))
             ->orderByDesc('month')->orderBy('id')
             ->paginate(20)
@@ -132,14 +132,17 @@ class CalendarController extends Controller
 
         $calendar->load(['client.package', 'creator', 'items.task.assignee', 'items.task.contents:id,task_id,status', 'items.assets', 'reviews.user']);
         $user = request()->user();
+        $label = [$calendar->statusLabel(), $calendar->statusColor()]; // from all rows
         if ($user->seesOnlyOwnRows()) {
             $calendar->setRelation('items', $calendar->items->filter(fn ($i) => $i->task?->assigned_to === $user->id)->values());
         }
-        // Task columns: on approved calendars, for everyone except Customers
-        $showTasks = $calendar->status === CalendarStatus::ClientApproved && $user->role !== Role::Client;
+        // Task columns: on (partially) approved calendars, for everyone except Customers
+        $showTasks = $user->role !== Role::Client && ($calendar->status === CalendarStatus::ClientApproved
+            || $calendar->items->contains(fn ($i) => $i->task || ($i->client_status === 'approved' && $calendar->status === CalendarStatus::ApproverApproved)));
 
         return view('calendars.show', [
             'calendar' => $calendar,
+            'label' => $label,
             'showTasks' => $showTasks,
             ...$this->rowFilters($calendar, $showTasks, $user),
             // All Designers/Editors; the view filters them per post format
@@ -211,7 +214,7 @@ class CalendarController extends Controller
             $calendar->reviews()->create(['user_id' => $request->user()->id, 'action' => 'submitted']);
         });
 
-        Notify::send(User::withPermission(Permission::ApproveCalendar), 'Calendar needs approval',
+        Notify::send(User::withPermission(Permission::ApproveCalendar, $calendar->client_id), 'Calendar needs approval',
             $this->name($calendar).' calendar is waiting for your review.', route('calendars.show', $calendar));
 
         return back()->with('status', 'Calendar sent to the Ops Manager.');
@@ -230,9 +233,12 @@ class CalendarController extends Controller
         $approved = $data['action'] === 'approved';
         // Internal brand (no Customer): the Ops Manager's approval is final, tasks get assigned right away
         $internal = $calendar->client->is_internal;
+        // Came back for a row that was then removed: the Customer has already answered every row that is left
+        $rows = $calendar->items()->where('is_quick', false)->get();
+        $answered = $rows->isNotEmpty() && $rows->every(fn ($i) => in_array($i->client_status, ['approved', 'later'], true));
         $next = match (true) {
             ! $approved => CalendarStatus::Draft,
-            $internal => CalendarStatus::ClientApproved,
+            $internal, $answered => CalendarStatus::ClientApproved,
             default => CalendarStatus::ApproverApproved,
         };
         $this->transition($request, $calendar, $next, $data['action'], $data['comment'] ?? null);
@@ -240,13 +246,14 @@ class CalendarController extends Controller
         return back()->with('status', match (true) {
             ! $approved => 'Sent back for revision.',
             $internal => 'Calendar approved (internal brand). Tasks assigned.',
+            $answered => 'Calendar approved: the Customer had already approved every row.',
             default => 'Calendar sent to the Customer.',
         });
     }
 
     /**
-     * The Customer checks every row. Once all rows are checked:
-     * all approved => calendar approved (+ auto-assign), any revision => back to the SMM.
+     * The Customer checks every row; an approved row gets its task at once. Once all rows are checked:
+     * all approved => calendar approved, any revision => back to the SMM (approved rows stay with the team).
      */
     public function reviewItem(Request $request, Calendar $calendar, CalendarItem $item): RedirectResponse
     {
@@ -269,6 +276,10 @@ class CalendarController extends Controller
         ], ['comment.required_if' => 'A comment is required for a revision.']);
         if ($data['action'] === 'later' && ! $item->isReel()) {
             throw ValidationException::withMessages(['action' => 'Only a Reel can wait for the video.']);
+        }
+
+        if ($item->isLocked() && $data['action'] !== 'approved') {
+            return back()->with('popup', 'This row was already approved and the team has started on it. To change it, use "Need a change?" on its post, or tell the team in chat.');
         }
 
         $item->update(['client_status' => $data['action'], 'client_comment' => $data['comment'] ?? null]);
@@ -297,7 +308,9 @@ class CalendarController extends Controller
     {
         $items = $calendar->items()->get();
         if ($items->whereNull('client_status')->isNotEmpty()) {
-            return back()->with('status', $done.'. Rows left: '.$items->whereNull('client_status')->count());
+            $made = $this->assignApprovedRows($request, $calendar);
+
+            return back()->with('status', $done.($made ? ". The team has started on $made row(s)" : '').'. Rows left: '.$items->whereNull('client_status')->count());
         }
 
         $revisions = $items->where('client_status', 'revision');
@@ -309,11 +322,30 @@ class CalendarController extends Controller
                 .($later ? " $later Reel(s) wait for the video: approve them here once the video is uploaded." : ''));
         }
 
+        $this->assignApprovedRows($request, $calendar);
         $summary = $revisions->map(fn ($i) => $i->post_date->format('d M').': '.$i->client_comment)->implode("\n");
         $this->transition($request, $calendar, CalendarStatus::Draft, 'revision', $summary);
 
         // The calendar is a draft again, hidden from the Customer: send them to the list, not back to it
         return redirect()->route('calendars.index')->with('popup', 'Thank you! '.$revisions->count().' row(s) were sent back for changes. You will get the calendar again to check.');
+    }
+
+    /** Some rows approved, others still open: the approved ones get their tasks now. Returns how many. */
+    private function assignApprovedRows(Request $request, Calendar $calendar): int
+    {
+        $tasks = DB::transaction(function () use ($request, $calendar) {
+            Calendar::whereKey($calendar->id)->lockForUpdate()->first(); // two answers at the same moment
+
+            return Task::autoAssign($calendar, $request->user()->id, approvedOnly: true);
+        });
+        if ($tasks) {
+            $label = $calendar->fresh()->statusLabel();
+            Notify::send(User::withPermission(Permission::AssignTasks, $calendar->client_id)->push($calendar->creator), 'Calendar partially approved',
+                $this->name($calendar).': '.count($tasks)." task(s) were auto-assigned. $label.", route('calendars.show', $calendar), false);
+            Task::notifyAssignees($tasks);
+        }
+
+        return count($tasks);
     }
 
     /** "Video later" Reels approved on an approved calendar: their tasks are made now */
@@ -323,17 +355,15 @@ class CalendarController extends Controller
             return back()->with('status', 'Nothing to approve.');
         }
         $tasks = DB::transaction(function () use ($request, $calendar, $items) {
-            CalendarItem::whereKey($items->modelKeys())->update(['client_status' => 'approved']);
+            CalendarItem::whereKey($items->pluck('id'))->update(['client_status' => 'approved']); // one row comes as a plain collection
 
             return Task::autoAssign($calendar, $request->user()->id);
         });
 
-        Notify::send(User::withPermission(Permission::AssignTasks)->push($calendar->creator), 'Reel approved',
+        Notify::send(User::withPermission(Permission::AssignTasks, $calendar->client_id)->push($calendar->creator), 'Reel approved',
             $this->name($calendar).': the customer approved '.$items->count().' Reel(s) that waited for the video. '.count($tasks).' task(s) were auto-assigned.',
             route('calendars.show', $calendar));
-        foreach ($tasks as $task) {
-            $task->notifyAssignee();
-        }
+        Task::notifyAssignees($tasks);
 
         return back()->with('status', $items->count().' Reel(s) approved. The team has started on them.');
     }
@@ -342,6 +372,7 @@ class CalendarController extends Controller
     private function transition(Request $request, Calendar $calendar, CalendarStatus $next, string $action, ?string $comment): void
     {
         $autoTasks = DB::transaction(function () use ($request, $calendar, $next, $action, $comment) {
+            Calendar::whereKey($calendar->id)->lockForUpdate()->first(); // two answers at the same moment
             $calendar->update(['status' => $next]);
             $calendar->reviews()->create(['user_id' => $request->user()->id, 'action' => $action, 'comment' => $comment]);
 
@@ -355,13 +386,11 @@ class CalendarController extends Controller
             CalendarStatus::Draft => Notify::send([$calendar->creator], 'Calendar needs changes', "$name:\n$comment", $url),
             CalendarStatus::ApproverApproved => $this->notifyCustomers($calendar),
             CalendarStatus::ClientApproved => Notify::send(
-                User::withPermission(Permission::AssignTasks)->push($calendar->creator),
+                User::withPermission(Permission::AssignTasks, $calendar->client_id)->push($calendar->creator),
                 'Calendar approved', "$name was approved by the customer. ".count($autoTasks).' task(s) were auto-assigned; change them if needed.', $url),
             default => null,
         };
-        foreach ($autoTasks as $task) {
-            $task->notifyAssignee();
-        }
+        Task::notifyAssignees($autoTasks);
     }
 
     private function notifyCustomers(Calendar $calendar): void

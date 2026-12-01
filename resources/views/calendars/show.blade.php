@@ -5,7 +5,7 @@
                 <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $calendar->client->name }} · {{ $calendar->month->format('F Y') }}</h2>
                 <p class="text-sm text-gray-500 mt-1">Created by: {{ $calendar->creator->name }}</p>
             </div>
-            <span class="px-3 py-1 rounded text-sm {{ $calendar->status->color() }}">{{ $calendar->status->label() }}</span>
+            <span class="px-3 py-1 rounded text-sm {{ $label[1] }}">{{ $label[0] }}</span>
         </div>
     </x-slot>
 
@@ -42,7 +42,7 @@
                 @can('delete', $calendar)
                     @php($postCount = $calendar->items->count())
                     <form method="POST" action="{{ route('calendars.destroy', $calendar) }}"
-                        data-confirm="{{ $calendar->status === App\Enums\CalendarStatus::Draft ? 'Delete the whole calendar?'
+                        data-confirm="{{ $calendar->status === App\Enums\CalendarStatus::Draft && ! $calendar->items->contains(fn ($i) => $i->isLocked()) ? 'Delete the whole calendar?'
                             : 'Delete this '.$calendar->status->label().' calendar with '.$postCount.' post(s)? Its tasks, uploaded designs, approvals and Facebook / Instagram schedules are removed too. This cannot be undone.' }}">
                         @csrf @method('DELETE')
                         <button class="text-sm text-red-600 hover:underline">Delete calendar</button>
@@ -58,7 +58,7 @@
                 <div class="p-4 rounded bg-purple-50 border border-purple-200 text-sm">
                     <strong>Please check every row:</strong> use Approve or Revision (with a comment) in the "Customer check" column.
                     Reel video not ready yet? Use <strong>Video later</strong>: the other rows go ahead now, and you approve the Reel here once the video is uploaded.
-                    Once every row is checked, the calendar moves on automatically.
+                    The team starts on a row as soon as you approve it. Once every row is checked, the calendar moves on automatically.
                     <span class="block mt-1 font-semibold">{{ $calendar->items->count() - $pending }} / {{ $calendar->items->count() }} rows checked</span>
                 </div>
             @endcan
@@ -95,7 +95,8 @@
                 </form>
             @endif
 
-            @php($bulkRows = auth()->user()->can('reviewItems', $calendar) ? $rows : (auth()->user()->can('approveLater', $calendar) ? $rows->where('client_status', 'later') : collect()))
+            @php($canAssign = auth()->user()->can('assign', $calendar))
+            @php($bulkRows = auth()->user()->can('reviewItems', $calendar) ? $rows->reject(fn ($i) => $i->isLocked()) : (auth()->user()->can('approveLater', $calendar) ? $rows->where('client_status', 'later') : collect()))
             @if ($bulkRows->isNotEmpty())
                 <form id="rows-bulk" method="POST" action="{{ route('calendars.items.reviewBulk', $calendar) }}" class="flex flex-wrap items-center gap-3 p-3 rounded bg-white border border-gray-200"
                       onsubmit="if (!document.querySelector('input[form=rows-bulk]:checked')) { appAlert('Tick at least one row.'); return false }">
@@ -190,7 +191,9 @@
                                     @if ($item->client_comment)
                                         <div class="mt-1 text-xs text-gray-700 whitespace-pre-line">“{{ $item->client_comment }}”</div>
                                     @endif
-                                    @can('reviewItems', $calendar)
+                                    @if ($item->isLocked() && auth()->user()->can('reviewItems', $calendar))
+                                        <div class="mt-1 text-xs text-gray-600">The team has started on it.</div>
+                                    @elseif (auth()->user()->can('reviewItems', $calendar))
                                         <form method="POST" action="{{ route('calendars.items.review', [$calendar, $item]) }}" class="mt-2 space-y-1">
                                             @csrf
                                             <textarea name="comment" rows="2" placeholder="Comment (required for Revision)" class="block w-full border-gray-300 rounded text-xs">{{ $item->client_status === 'revision' ? $item->client_comment : '' }}</textarea>
@@ -202,11 +205,11 @@
                                                 @endif
                                             </div>
                                         </form>
-                                    @endcan
+                                    @endif
                                 </td>
                                 @if ($showTasks)
                                     <td class="px-3 py-4 bg-[#fffaeb]">
-                                        @can('assign', $calendar)
+                                        @if ($canAssign && ($calendar->status === App\Enums\CalendarStatus::ClientApproved || $item->client_status === 'approved'))
                                             <select name="assign[{{ $item->id }}]" form="assign-form" class="border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm w-full">
                                                 <option value="">— Member —</option>
                                                 {{-- Reel => Video Editors, Post/Carousel => Graphic Designers --}}
@@ -217,7 +220,7 @@
                                             <x-input-error :messages="$errors->get('assign.'.$item->id)" class="mt-1" />
                                         @else
                                             {{ $item->task?->assignee->name ?? '—' }}
-                                        @endcan
+                                        @endif
                                     </td>
                                     <td class="px-3 py-4 bg-[#fffaeb] whitespace-nowrap {{ $item->task?->isOverdue() ? 'text-red-600 font-semibold' : '' }}">
                                         {{ $item->task?->deadline->format('d M') ?? '—' }}
@@ -225,11 +228,15 @@
                                 @endif
                                 @can('update', $calendar)
                                     <td class="px-3 py-4 whitespace-nowrap space-x-2">
+                                        @if ($item->isLocked())
+                                            <span class="text-xs text-gray-500">Approved, with the team</span>
+                                        @else
                                         <a href="{{ route('calendars.items.edit', [$calendar, $item]) }}" class="text-brand-600 hover:underline">Edit</a>
                                         <form method="POST" action="{{ route('calendars.items.destroy', [$calendar, $item]) }}" class="inline" data-confirm="Delete this post?">
                                             @csrf @method('DELETE')
                                             <button class="text-red-600 hover:underline">Delete</button>
                                         </form>
+                                        @endif
                                     </td>
                                 @endcan
                             </tr>

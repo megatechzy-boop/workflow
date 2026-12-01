@@ -20,6 +20,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   (Approve, or Revision with a comment) → tasks auto-assigned (Reel → Video Editor, Post/Carousel →
   Graphic Designer, least-loaded; deadline = post date − 2 days) → Designer/Editor uploads files only →
   SMM approves (caption, hashtags, approver are SMM's) → Customer approves → Scheduled → Published → points.
+- Partial approval: a row gets its task as soon as the Customer approves it (one message per member); the calendar shows "Partially approved ·
+  Reel pending, Post revision…" (list + page). Revisions still go back to the SMM only once every row is checked; rows with a task are then locked
+  (no edit / delete, the Draft calendar only Admin can delete) and their work goes on. Nothing left to answer after a fix: Ops approval is final.
 - Customer row check: rows can be ticked and approved together; a Reel whose client video is not ready can be
   "Video later" (calendar still gets approved, no task for it) and is approved on the approved calendar later, which makes its task.
   Approvals list: client filter + tick and approve together (SMM step or Customer step); revisions stay one by one.
@@ -61,6 +64,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - No browser popups: ask with `data-confirm="…"` on a form or submit button, and tell with `appAlert('…')`
   (`resources/js/confirm-dialog.js`, a centered dialog; a question starting with Delete / Remove / Reject gets a red button). Never `confirm()` / `alert()`.
 - A form refused with 403 / 419 / 422 (old tab, second tap, session ran out) goes back to its page with a `popup` (bootstrap/app.php); GET pages and JSON calls keep their plain status
+- Settings > Problem log (Admin, `App\Support\ProblemLog`): app errors (every reported exception), refused forms, background job errors and
+  uploads that broke on the way (reported by the browser, `upload-progress.js`, also later once the internet is back). One line per problem and person
+  with a count, Solved (reopens when it happens again), 30 days. Never store form data, SQL values, query strings or tokens there.
 
 - Packages (Admin > Packages, from the PDF): each client has one. Price only for Admin, roles with
   "See package prices" (Ops Manager by default) and the client's own Customer. Calendar page shows

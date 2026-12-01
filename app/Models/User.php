@@ -105,14 +105,15 @@ class User extends Authenticatable
     }
 
     /** Active non-customer users that have the permission (via role or extra) */
-    public static function withPermission(Permission $permission)
+    public static function withPermission(Permission $permission, ?int $clientId = null)
     {
         $roles = DB::table('role_permissions')->where('permission', $permission->value)->pluck('role')->push(Role::Admin->value);
         $ids = DB::table('user_permissions')->where('permission', $permission->value)->pluck('user_id');
 
         return static::where('is_active', true)->where('role', '!=', Role::Client)
             ->where(fn ($q) => $q->whereIn('role', $roles)->orWhereIn('id', $ids))
-            ->orderBy('name')->get(['id', 'name', 'role']);
+            ->orderBy('name')->get() // whole users: Notify needs is_active and the email
+            ->when($clientId, fn ($users) => $users->filter(fn (User $u) => $u->canSeeBrand($clientId))->values()); // only people who may open this brand
     }
 
     /** @mention handle: "Team Member" => "teammember" */
@@ -176,11 +177,12 @@ class User extends Authenticatable
         return in_array($this->role, [Role::Admin, Role::Manager], true);
     }
 
-    /** Query filter: hide other people's draft calendars */
+    /** Query filter: hide other people's draft calendars (Designers / Editors keep the rows of their tasks: the lists show only those) */
     public static function draftFilter(User $user): \Closure
     {
         return fn ($q) => $user->seesAllDrafts() ? $q
-            : $q->where(fn ($w) => $w->where('status', '!=', CalendarStatus::Draft)->orWhere('created_by', $user->id));
+            : $q->where(fn ($w) => $w->where('status', '!=', CalendarStatus::Draft)->orWhere('created_by', $user->id)
+                ->when($user->seesOnlyOwnRows(), fn ($o) => $o->orWhereHas('items.task', fn ($t) => $t->where('assigned_to', $user->id))));
     }
 
     public function isAdmin(): bool

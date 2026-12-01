@@ -104,6 +104,12 @@ class CalendarItem extends Model
         return $this->hasMany(Asset::class)->latest();
     }
 
+    /** The team is already working on it: no edit, no delete, no second answer in the calendar check */
+    public function isLocked(): bool
+    {
+        return $this->task !== null;
+    }
+
     public function task(): HasOne
     {
         return $this->hasOne(Task::class);

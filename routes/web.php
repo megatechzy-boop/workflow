@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\MailTestController;
+use App\Http\Controllers\Admin\ProblemController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\PackageController;
@@ -190,6 +191,9 @@ Route::middleware(['auth', 'permission:manage_clients'])->group(function () {
     Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
 });
 
+// The browser reports an upload that broke on the way (Settings > Problem log)
+Route::post('problems/upload', [ProblemController::class, 'upload'])->middleware(['auth', 'throttle:20,1'])->name('problems.upload');
+
 // Client brief: also for Social Media Managers (checked in the controller)
 Route::get('clients/{client}/brief', [OnboardingController::class, 'brief'])->middleware('auth')->name('clients.brief');
 
@@ -202,6 +206,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
     Route::put('roles', [RoleController::class, 'update'])->name('roles.update');
     Route::post('mail-test', MailTestController::class)->name('mail.test');
+    Route::get('problems', [ProblemController::class, 'index'])->name('problems.index');
+    Route::post('problems/{problem}/solve', [ProblemController::class, 'solve'])->name('problems.solve');
     Route::resource('packages', PackageController::class)->except('show');
     Route::get('meta', [MetaController::class, 'index'])->name('meta.index');
     Route::get('meta/connect', [MetaController::class, 'connect'])->name('meta.connect');

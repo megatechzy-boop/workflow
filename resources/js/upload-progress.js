@@ -6,15 +6,70 @@
 
 const mb = (bytes) => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0) + ' MB';
 
+// Uploads that did not reach the app go to Settings > Problem log. Kept in the browser until the report
+// itself gets through (the internet may be off now); only for the same login and for 2 days.
+const REPORTS = 'upload-reports';
+const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content || '';
+const readReports = () => { try { return JSON.parse(localStorage.getItem(REPORTS)) || []; } catch (err) { return []; } };
+const saveReports = (list) => { try { localStorage.setItem(REPORTS, JSON.stringify(list.slice(-20))); } catch (err) { /* storage off */ } };
+let sendingReports = false;
+
+async function sendReports() {
+    if (sendingReports || !meta('user-id')) return;
+    sendingReports = true;
+    try {
+        for (const item of readReports()) {
+            if (item.user === meta('user-id') && item.at > Date.now() - 172800000) {
+                const res = await fetch('/problems/upload', { method: 'POST', keepalive: true, credentials: 'same-origin', body: JSON.stringify(item),
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': meta('csrf-token') } });
+                if (res.status >= 500 || [401, 419, 429].includes(res.status)) break; // next page load
+            }
+            saveReports(readReports().filter((r) => r.id !== item.id));
+        }
+    } catch (err) { /* still no internet: next time */ } finally { sendingReports = false; }
+}
+
+function reportUpload(url, data, percent, reason, status) {
+    const file = [...data.values()].find((v) => v instanceof File && v.name);
+    saveReports([...readReports(), { id: Date.now() + '-' + Math.random(), user: meta('user-id'), path: new URL(url, location.href).pathname,
+        file: file?.name.slice(0, 200) ?? null, percent, reason, status: status ?? null, at: Date.now() }]);
+    sendReports();
+}
+
+/** Why the connection ended: a file changed / moved after it was picked looks like a network error to the browser */
+async function networkReason(data) {
+    for (const value of data.values()) {
+        if (!(value instanceof File) || !value.size) continue;
+        try { await value.slice(0, 1).arrayBuffer(); } catch (err) { return 'file'; }
+    }
+    return navigator.onLine ? 'network' : 'offline';
+}
+
+window.addEventListener('online', sendReports);
+window.addEventListener('load', sendReports);
+
 /** POST a FormData with progress. Resolves with the XHR (status, responseText). */
 export function sendWithProgress(url, data, { method = 'POST', headers = {}, onProgress } = {}) {
     const xhr = new XMLHttpRequest();
     const promise = new Promise((resolve, reject) => {
         xhr.open(method, url);
         Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
-        xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded, e.total);
-        xhr.onload = () => resolve(xhr);
-        xhr.onerror = () => reject(new Error('network'));
+        let percent = 0;
+        xhr.upload.onprogress = (e) => {
+            if (!e.lengthComputable) return;
+            percent = e.total ? Math.floor((e.loaded / e.total) * 100) : 0;
+            onProgress?.(e.loaded, e.total);
+        };
+        xhr.onload = () => {
+            // 403 / 419 / 422 / 500 are recorded by the app itself
+            if (xhr.status === 413 || xhr.status > 500) reportUpload(url, data, percent, 'server', xhr.status);
+            resolve(xhr);
+        };
+        xhr.onerror = async () => {
+            const reason = await networkReason(data);
+            reportUpload(url, data, percent, reason);
+            reject(Object.assign(new Error('network'), { reason, percent }));
+        };
         xhr.onabort = () => reject(new Error('aborted'));
         xhr.send(data);
     });
@@ -41,7 +96,8 @@ function overlay(fileLabel) {
             <div data-warn class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800 text-center">
                 <strong>Keep this page open.</strong> Do not switch tab or app, and do not lock the phone until it reaches 100%: the upload stops.
             </div>
-            <div class="text-center">
+            <div class="flex flex-wrap justify-center gap-2">
+                <button type="button" data-retry class="hidden px-5 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold">Try again</button>
                 <button type="button" data-cancel class="px-4 min-h-[44px] rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100">Cancel upload</button>
             </div>
         </div>`;
@@ -64,11 +120,21 @@ function overlay(fileLabel) {
             q('[data-file]').textContent = name;
             q('[data-bar]').style.width = '0%';
         },
-        fail(message) {
+        fail(message, retry = null) {
+            const title = q('[data-title]').textContent;
             q('[data-title]').textContent = message;
             q('[data-title]').classList.add('text-red-600');
-            q('[data-warn]').remove();
+            q('[data-warn]').classList.add('hidden');
             q('[data-cancel]').textContent = 'Close';
+            q('[data-retry]').classList.toggle('hidden', !retry);
+            q('[data-retry]').onclick = () => {
+                q('[data-title]').textContent = title.replace('Saving', 'Uploading');
+                q('[data-title]').classList.remove('text-red-600');
+                q('[data-warn]').classList.remove('hidden');
+                q('[data-cancel]').textContent = 'Cancel upload';
+                q('[data-retry]').classList.add('hidden');
+                retry();
+            };
         },
         onCancel(fn) { q('[data-cancel]').addEventListener('click', fn); },
         remove: () => box.remove(),
@@ -120,14 +186,15 @@ document.addEventListener('submit', async (e) => {
     const ui = overlay(allFiles.length === 1 ? allFiles[0].name : allFiles.length + ' files');
     const buttons = [...form.querySelectorAll('button, [type=submit]')];
     buttons.forEach((b) => (b.disabled = true));
-    let request = null, cancelled = false, finished = false;
-    const guard = keepAwake();
+    let request = null, cancelled = false, finished = false, closed = null;
+    let guard = keepAwake();
     const reset = () => { guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.remove(); };
-    ui.onCancel(() => { if (finished) { reset(); return; } cancelled = true; request?.abort(); });
-    const stop = (message) => { finished = true; guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.fail(message); };
+    ui.onCancel(() => { if (finished) { reset(); closed?.(); return; } cancelled = true; request?.abort(); });
+    const stop = (message, retry) => { finished = true; guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.fail(message, retry); };
 
     let redirect = null;
-    for (const [index, file] of files.entries()) {
+    for (let index = 0; index < files.length; index++) {
+        const file = files[index];
         const data = new FormData();
         base.forEach((value, key) => { if (!(split && key === inputs[0].name)) data.append(key, value); });
         if (split) {
@@ -147,8 +214,28 @@ document.addEventListener('submit', async (e) => {
                 reset();
                 return;
             }
-            stop('Network problem. Check the internet and try again.');
-            return;
+            if (err.reason === 'file') {
+                stop('The file changed after you picked it. Close this, choose the file again and upload.');
+                return;
+            }
+            if (err.percent >= 100) { // all sent, only the answer got lost: sending again could save it twice
+                stop('The connection broke at the end. Reload the page to see if it was saved.');
+                return;
+            }
+            const again = await new Promise((resolve) => {
+                closed = () => resolve(false);
+                stop('Network problem. Check the internet and try again.', () => resolve(true));
+            });
+            closed = null;
+            if (!again) {
+                if (redirect) window.location.href = redirect; // show the files already sent
+                return;
+            }
+            finished = false;
+            guard = keepAwake();
+            buttons.forEach((b) => (b.disabled = true));
+            index--; // this file once more
+            continue;
         }
 
         let json = null;
