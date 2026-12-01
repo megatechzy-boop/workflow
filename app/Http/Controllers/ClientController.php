@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Calendar;
 use App\Models\Client;
+use App\Models\Invoice;
 use App\Models\MetaAdAccount;
 use App\Models\MetaPage;
 use App\Models\Package;
@@ -53,6 +55,10 @@ class ClientController extends Controller
 
     public function destroy(Client $client): RedirectResponse
     {
+        // the database refuses a client with calendars, but would delete its bills and payments without asking
+        if (Calendar::where('client_id', $client->id)->exists() || Invoice::where('client_id', $client->id)->exists()) {
+            return redirect()->route('clients.index')->with('status', "{$client->name} was not deleted: it has calendars or bills. Mark it inactive instead (Edit > Active).");
+        }
         $client->delete();
 
         return redirect()->route('clients.index')->with('status', 'Client deleted.');

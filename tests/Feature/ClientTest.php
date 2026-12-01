@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CalendarStatus;
 use App\Enums\Role;
+use App\Models\Calendar;
 use App\Models\Client;
+use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -23,6 +26,28 @@ class ClientTest extends TestCase
         }
 
         $this->assertSame(2, Client::count());
+    }
+
+    public function test_a_client_with_calendars_or_bills_is_not_deleted(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $planned = Client::create(['name' => 'Planned']);
+        Calendar::create(['client_id' => $planned->id, 'month' => '2026-11-01', 'created_by' => $admin->id, 'status' => CalendarStatus::ClientApproved]);
+        $billed = Client::create(['name' => 'Billed']);
+        $bill = Invoice::create(['client_id' => $billed->id, 'invoice_date' => '2026-12-01', 'due_date' => '2026-12-05', 'items' => [['name' => 'Starter package', 'qty' => 1, 'rate' => 5000]]]);
+        $bill->payments()->create(['date' => '2026-12-02', 'method' => 'UPI', 'amount' => 5000]);
+
+        foreach ([$planned, $billed] as $client) {
+            $this->actingAs($admin)->delete("/clients/{$client->id}")->assertRedirect('/clients');
+            $this->actingAs($admin)->get('/clients')->assertSee("{$client->name} was not deleted");
+            $this->assertModelExists($client);
+        }
+        $this->assertModelExists($bill);
+        $this->assertSame(1, $bill->payments()->count());
+
+        $empty = Client::create(['name' => 'Empty']);
+        $this->actingAs($admin)->delete("/clients/{$empty->id}")->assertSessionHas('status', 'Client deleted.');
+        $this->assertModelMissing($empty);
     }
 
     public function test_other_roles_cannot_open_clients(): void
