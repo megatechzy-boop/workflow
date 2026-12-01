@@ -14,6 +14,12 @@
                         @endforeach
                     </select>
                 @endif
+                <select name="format" aria-label="Format" class="border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm">
+                    <option value="">All formats</option>
+                    @foreach (App\Enums\PostType::cases() as $type)
+                        <option value="{{ $type->value }}" @selected(request('format') === $type->value)>{{ Str::plural($type->label()) }}</option>
+                    @endforeach
+                </select>
                 <select name="status" class="border-gray-300 rounded-xl shadow-sm focus:border-brand-500 focus:ring-brand-500 text-sm">
                     <option value="pending" @selected(request('status', 'pending') === 'pending')>Review pending</option>
                     @foreach ($statuses as $s)

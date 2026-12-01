@@ -48,6 +48,7 @@ class ContentController extends Controller
             ->when(! $isCustomer && ! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->where('approver_id', $user->id))
             ->when($user->brandLimit(), fn ($q, $ids) => $q->whereHas('task.item.calendar', fn ($c) => $c->whereIn('client_id', $ids)))
             ->when($request->client, fn ($q, $id) => $q->whereHas('task.item.calendar', fn ($c) => $c->where('client_id', $id)))
+            ->when(PostType::tryFrom($request->string('format')->value()), fn ($q, $type) => $q->where('post_type', 'like', '%'.$type->value)) // also old "linkedin_post"
             ->when($request->status ?? 'pending', fn ($q, $s) => match ($s) {
                 'all' => $q,
                 'pending' => $q->whereIn('status', $isCustomer ? [ContentStatus::ClientReview] : [ContentStatus::Submitted, ContentStatus::Resubmitted]),

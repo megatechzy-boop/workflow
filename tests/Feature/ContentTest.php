@@ -361,6 +361,20 @@ class ContentTest extends TestCase
         $this->actingAs($this->approver)->get('/contents?client='.$other->id)->assertSee('Nothing pending.')->assertDontSee('Approve selected');
         $this->actingAs($this->approver)->get('/contents?client='.$content->task->item->calendar->client_id)->assertSee('Acme')->assertSee('Approve selected');
 
+        // Format filter: only that format, for the team and the Customer; an unknown value shows all
+        $list = fn (string $query, ?User $as = null) => $this->actingAs($as ?? $this->approver)->get("/contents?$query")->assertOk()->viewData('contents')->pluck('id')->all();
+        $this->assertSame([$content->id], $list('format=carousel'));
+        $this->assertSame([], $list('format=post'));
+        $this->assertSame([], $list('format=reel'));
+        $this->assertSame([$content->id], $list('format=wrong'));
+        $content->update(['post_type' => 'linkedin_post']); // legacy value
+        $this->assertSame([$content->id], $list('format=post'));
+        $this->assertSame([], $list('format=carousel'));
+        $content->update(['post_type' => 'carousel', 'status' => ContentStatus::ClientReview]);
+        $this->assertSame([$content->id], $list('format=carousel', $customer));
+        $this->assertSame([], $list('format=reel', $customer));
+        $content->update(['status' => ContentStatus::Submitted]);
+
         // Customer cannot bulk approve a post still with the SMM: skipped
         $this->actingAs($customer)->post('/contents/bulk-approve', ['ids' => [$content->id]])->assertSessionHas('status', '0 post(s) approved. 1 skipped (already reviewed).');
         $this->assertSame(ContentStatus::Submitted, $content->fresh()->status);
