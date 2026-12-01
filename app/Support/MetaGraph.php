@@ -13,6 +13,9 @@ use RuntimeException;
  */
 class MetaGraph
 {
+    /** error_subcode (the exception code): the object was deleted, or the token may not see it */
+    public const NOT_FOUND = 33;
+
     /** Pages + Instagram publishing; works in Standard access for people with a role on the Meta app */
     public const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'business_management',
         'instagram_basic', 'instagram_content_publish', 'ads_management', 'ads_read',
@@ -267,7 +270,7 @@ class MetaGraph
     private static function check($response): array
     {
         if ($response->failed()) {
-            throw new RuntimeException($response->json('error.message') ?? 'Meta API error '.$response->status());
+            throw new RuntimeException($response->json('error.message') ?? 'Meta API error '.$response->status(), (int) $response->json('error.error_subcode'));
         }
 
         return $response->json();

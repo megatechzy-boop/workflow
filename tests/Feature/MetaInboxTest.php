@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\MetaInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -73,6 +74,39 @@ class MetaInboxTest extends TestCase
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/i1/replies') && $r['message'] === '7 am and 6 pm');
         $this->assertNotNull($ig->fresh()->replied_at);
         $this->actingAs($this->smm)->get(route('meta.comments'))->assertDontSee('Timings?');
+    }
+
+    public function test_a_post_deleted_on_instagram_is_checked_once_a_day(): void
+    {
+        $this->publishedPost('instagram', '666');
+        $this->publishedPost('instagram', '777');
+        Http::fake([
+            '*/666/comments*' => Http::response(['error' => ['message' => 'Unsupported get request.', 'code' => 100, 'error_subcode' => 33]], 400),
+            '*/777/comments*' => Http::response(['data' => [['id' => 'i1', 'username' => 'amit', 'text' => 'Timings?', 'timestamp' => '2026-11-05T11:00:00+0000']]]),
+        ]);
+        Exceptions::fake();
+        $checks = fn () => Http::recorded(fn (Request $r) => str_contains($r->url(), '/666/comments'))->count();
+
+        $this->assertSame(1, MetaInbox::syncComments()); // the other post still syncs
+        MetaInbox::syncComments();
+        $this->assertSame(1, $checks());
+        Exceptions::assertNothingReported();
+
+        $this->travel(25)->hours();
+        MetaInbox::syncComments();
+        $this->assertSame(2, $checks());
+    }
+
+    public function test_other_meta_errors_are_still_reported_every_time(): void
+    {
+        $this->publishedPost('instagram', '777');
+        Http::fake(['*/777/comments*' => Http::response(['error' => ['message' => 'Error validating access token', 'code' => 190, 'error_subcode' => 463]], 400)]);
+        Exceptions::fake();
+
+        MetaInbox::syncComments();
+        MetaInbox::syncComments();
+        Http::assertSentCount(2);
+        Exceptions::assertReportedCount(2);
     }
 
     public function test_ai_writes_a_comment_reply_in_the_comments_language(): void

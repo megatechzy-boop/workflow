@@ -10,6 +10,8 @@ use App\Models\MetaPage;
 use App\Models\MetaPost;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** meta:sync — pulls new comments on our posts and new lead-form leads, and tells the right people */
@@ -25,10 +27,20 @@ class MetaInbox
             ->with('page', 'content.task.item.calendar.client')->get();
 
         foreach ($posts as $post) {
+            $missing = "meta-post-missing:{$post->id}";
+            if (Cache::has($missing)) {
+                continue;
+            }
             try {
                 $comments = MetaGraph::comments($post->page, $post->platform, $post->post_id);
             } catch (Throwable $e) {
-                report($e);
+                if ($e->getCode() === MetaGraph::NOT_FOUND) {
+                    // most likely deleted on FB / IG: look again tomorrow, in case it was only a permission problem
+                    Cache::put($missing, true, now()->addDay());
+                    Log::warning("meta:sync: {$post->platform} post {$post->post_id} (meta_posts {$post->id}, {$post->page->name}) was not found, next check in a day.");
+                } else {
+                    report($e);
+                }
 
                 continue;
             }
