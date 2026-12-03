@@ -14,8 +14,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    @php($nav = App\Support\Navigation::items(auth()->user()))
-    @php($navGroups = collect($nav)->groupBy('group')->all())
+    @php($navSections = App\Support\Navigation::sections(auth()->user()))
     @php($tabs = App\Support\Navigation::primary(auth()->user()))
     <body class="font-sans antialiased bg-gray-50 text-gray-900" x-data="{ more: false }">
         {{-- Desktop sidebar --}}
@@ -24,30 +23,40 @@
                 <x-application-logo class="w-9 h-auto" />
                 <span class="font-bold text-lg tracking-tight">Mega<span class="text-brand-600">Techzy</span></span>
             </a>
-            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-3" aria-label="Main">
-                @foreach ($navGroups as $group => $items)
-                    @php($groupOn = collect($items)->contains(fn ($i) => request()->routeIs(...(array) $i['active'])))
-                    {{-- Headings fold away; the choice is kept per browser, the group of the open page always shows --}}
-                    <div class="space-y-1" x-data="{ open: {{ $groupOn || $group === '' ? 'true' : "(() => { try { return localStorage.getItem('nav:".Str::slug($group)."') !== 'closed' } catch (e) { return true } })()" }} }">
-                        @if ($group !== '')
-                            <button type="button" class="w-full flex items-center justify-between px-3 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400 hover:text-gray-600"
-                                    @click="open = !open; try { localStorage.setItem(@js('nav:'.Str::slug($group)), open ? 'open' : 'closed') } catch (e) {}" :aria-expanded="open">
-                                {{ $group }}
-                                <x-icon name="chevron-right" class="w-3.5 h-3.5 transition" ::class="open && 'rotate-90'" />
+            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Main">
+                @foreach ($navSections as $section)
+                    @php($key = 'nav:'.Str::slug($section['name']))
+                    {{-- Sections fold away (kept per browser); the section of the open page always starts open --}}
+                    <div class="space-y-1" x-data="{ open: {{ $section['on'] || $section['name'] === '' ? 'true' : "(() => { try { return localStorage.getItem('$key') !== 'closed' } catch (e) { return true } })()" }} }">
+                        @if ($section['name'] !== '')
+                            <button type="button" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition {{ $section['on'] ? 'text-gray-900' : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900' }}"
+                                    @click="open = !open; try { localStorage.setItem(@js($key), open ? 'open' : 'closed') } catch (e) {}" :aria-expanded="open">
+                                <x-icon :name="$section['icon']" class="w-5 h-5 {{ $section['on'] ? 'text-brand-600' : 'text-gray-500' }}" />
+                                <span class="flex-1 text-left">{{ $section['name'] }}</span>
+                                @if ($section['badge'] > 0)
+                                    {{-- shown only while the section is closed --}}
+                                    <span x-show="!open" class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center" aria-label="{{ $section['badge'] }} waiting">{{ $section['badge'] }}</span>
+                                @endif
+                                <x-icon name="chevron-right" class="w-4 h-4 text-gray-400 transition" ::class="open && 'rotate-90'" />
                             </button>
                         @endif
-                        <div x-show="open" class="space-y-1">
-                            @foreach ($items as $item)
-                                @php($on = request()->routeIs(...(array) $item['active']))
-                                <a href="{{ route($item['route']) }}"
-                                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition {{ $on ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}"
-                                   @if ($on) aria-current="page" @endif>
-                                    <x-icon :name="$item['icon']" class="w-5 h-5 {{ $on ? 'text-brand-600' : 'text-gray-400' }}" />
-                                    <span class="flex-1">{{ $item['label'] }}</span>
-                                    @if (($item['badge'] ?? 0) > 0)
-                                        <span class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center">{{ $item['badge'] }}</span>
-                                    @endif
-                                </a>
+                        <div x-show="open" class="space-y-1 {{ $section['name'] !== '' ? 'ml-5 pl-2 border-l border-gray-200' : '' }}">
+                            @foreach ($section['subs'] as $sub => $items)
+                                @if ($sub !== '')
+                                    <div class="px-3 pt-2 pb-0.5 text-xs font-semibold text-gray-500">{{ $sub }}</div>
+                                @endif
+                                @foreach ($items as $item)
+                                    @php($on = request()->routeIs(...(array) $item['active']))
+                                    <a href="{{ route($item['route']) }}"
+                                       class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ $on ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' }}"
+                                       @if ($on) aria-current="page" @endif>
+                                        <x-icon :name="$item['icon']" class="w-5 h-5 {{ $on ? 'text-brand-600' : 'text-gray-400' }}" />
+                                        <span class="flex-1">{{ $item['label'] }}</span>
+                                        @if (($item['badge'] ?? 0) > 0)
+                                            <span class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center">{{ $item['badge'] }}</span>
+                                        @endif
+                                    </a>
+                                @endforeach
                             @endforeach
                         </div>
                     </div>
@@ -145,27 +154,35 @@
                     <button type="button" @click="more = false" class="p-2 rounded-full hover:bg-gray-100" aria-label="Close"><x-icon name="x" class="w-5 h-5" /></button>
                 </div>
                 <div class="max-h-[60vh] overflow-y-auto space-y-3">
-                    @foreach ($navGroups as $group => $items)
-                        <div>
-                            @if ($group !== '')
-                                <div class="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">{{ $group }}</div>
+                    @foreach ($navSections as $section)
+                        <div @if ($section['on']) x-effect="more && setTimeout(() => $el.scrollIntoView({ block: 'nearest' }), 80)" @endif>
+                            @if ($section['name'] !== '')
+                                <div class="flex items-center gap-2 px-1 mb-1 text-sm font-semibold {{ $section['on'] ? 'text-brand-700' : 'text-gray-800' }}">
+                                    <x-icon :name="$section['icon']" class="w-5 h-5 {{ $section['on'] ? 'text-brand-600' : 'text-gray-500' }}" />
+                                    {{ $section['name'] }}
+                                </div>
                             @endif
-                            <div class="grid grid-cols-4 gap-2">
-                                @foreach ($items as $item)
-                                    <a href="{{ route($item['route']) }}" class="relative flex flex-col items-center gap-1.5 p-3 rounded-2xl text-xs font-medium {{ request()->routeIs(...(array) $item['active']) ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50' }}">
-                                        <x-icon :name="$item['icon']" class="w-6 h-6" />
-                                        <span class="text-center leading-tight">{{ $item['label'] }}</span>
-                                        @if (($item['badge'] ?? 0) > 0)
-                                            <span class="absolute top-1.5 right-2 min-w-[18px] px-1 rounded-full bg-accent-500 text-white text-[10px] text-center">{{ $item['badge'] }}</span>
-                                        @endif
-                                    </a>
-                                @endforeach
-                                @if ($group === '')
-                                    <a href="{{ route('profile.edit') }}" class="flex flex-col items-center gap-1.5 p-3 rounded-2xl text-xs font-medium text-gray-700 hover:bg-gray-50">
-                                        <x-icon name="user" class="w-6 h-6" /> Profile
-                                    </a>
+                            @foreach ($section['subs'] as $sub => $items)
+                                @if ($sub !== '')
+                                    <div class="px-1 mt-1 text-xs font-semibold text-gray-500">{{ $sub }}</div>
                                 @endif
-                            </div>
+                                <div class="grid grid-cols-4 gap-2">
+                                    @foreach ($items as $item)
+                                        <a href="{{ route($item['route']) }}" class="relative flex flex-col items-center gap-1.5 p-3 rounded-2xl text-xs font-medium {{ request()->routeIs(...(array) $item['active']) ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50' }}">
+                                            <x-icon :name="$item['icon']" class="w-6 h-6" />
+                                            <span class="text-center leading-tight">{{ $item['label'] }}</span>
+                                            @if (($item['badge'] ?? 0) > 0)
+                                                <span class="absolute top-1.5 right-2 min-w-[18px] px-1 rounded-full bg-accent-500 text-white text-[10px] text-center">{{ $item['badge'] }}</span>
+                                            @endif
+                                        </a>
+                                    @endforeach
+                                    @if ($section['name'] === '')
+                                        <a href="{{ route('profile.edit') }}" class="flex flex-col items-center gap-1.5 p-3 rounded-2xl text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                            <x-icon name="user" class="w-6 h-6" /> Profile
+                                        </a>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
                     @endforeach
                 </div>

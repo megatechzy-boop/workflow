@@ -106,7 +106,10 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   "Repeat" tag (same last-10-digit phone for the same client), search, "Follow-up today" filter (incl. missed),
   CSV export of the filtered list; `leads:followups` at 09:00 notifies brand SMMs + the Customer.
 - Reports (Monthly, Posting, Ads, Leads) per brand + month; numbers from Meta are cached 3 hours (`MetaInsights`).
-- Sidebar is grouped (Content, Social media, Meta ads, Clients, Team, Accounts, Settings) in `Navigation::items`.
+- Sidebar (`Navigation::items` / `sections`): Home, Chat, then sections with an icon, each folds away (kept per browser; the one with the open page
+  starts open; a closed one shows its count): Sales (Leads, WhatsApp), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
+  Meta leads, Reviews, GBP Posts, Review QR · Meta Ads: Ads, Audiences, Pixel), Team, Accounts, Settings (Users, Roles, connections…). Only pages the role may open; no links to
+  pages not built yet. The Customer keeps its own menu (Content + Social media). Phone bar: Admin / Ops Home, Approvals, WhatsApp, Chat, More.
 - Meta ads: Ads (optional saved audience; optional A/B test = 2 ad sets at half budget + Meta split test), Audiences
   (Page/IG engagers, website visitors, customer list hashed SHA-256, lookalike), Pixel (one per client, website code, custom conversions).
 

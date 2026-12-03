@@ -90,7 +90,7 @@ class MetaReportTest extends TestCase
     public function test_sidebar_is_grouped_by_work(): void
     {
         $this->actingAs($this->smm)->get(route('dashboard'))->assertOk()
-            ->assertSeeInOrder(['Content', 'Calendars', 'Social media', 'Comments', 'Meta leads', 'Meta ads', 'Ads', 'Team', 'Leaderboard'])
+            ->assertSeeInOrder(['Content', 'Calendars', 'Marketing', 'Social Media', 'Comments', 'Meta leads', 'Meta Ads', 'Ads', 'Team', 'Leaderboard'])
             ->assertDontSee('Accounts');
     }
 }
