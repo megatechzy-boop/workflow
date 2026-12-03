@@ -118,3 +118,48 @@ Artisan::command('data:clear-work {--force}', function () {
     Storage::disk('local')->put($marker, now()->toDateTimeString());
     $this->info('Done. Users, roles, permissions and clients kept.');
 })->purpose('One-time: delete test work data, keep users, roles and clients');
+
+// CRM step 2, read-only: leads that share a phone number and what the data migration will do with them (nothing is written)
+Artisan::command('crm:duplicates-report', function () {
+    $driver = DB::getDriverName();
+    // Read-only session: any write by mistake fails instead of changing data
+    if (in_array($driver, ['mysql', 'mariadb'], true)) {
+        DB::statement('SET SESSION TRANSACTION READ ONLY');
+    } elseif ($driver === 'sqlite') {
+        DB::statement('PRAGMA query_only = ON');
+    }
+    DB::beginTransaction();
+    try {
+        $leads = App\Support\LeadDuplicates::leads();
+        $groups = App\Support\LeadDuplicates::groups();
+    } finally {
+        DB::rollBack();
+        $driver === 'sqlite' ? DB::statement('PRAGMA query_only = OFF') : DB::statement('SET SESSION TRANSACTION READ WRITE');
+    }
+
+    $marked = $groups->sum(fn ($g) => $g->count() - 1);
+    $this->info('Duplicate leads report (read-only, phone numbers masked) — '.DB::connection()->getDatabaseName().', '.now()->format('d M Y H:i'));
+    $this->line("Leads: {$leads->count()}  ·  with a usable number (10+ digits): ".$leads->whereNotNull('phone_key')->count()
+        .'  ·  number too short to check: '.$leads->whereNull('phone_key')->count());
+    $this->line("Numbers used by 2+ leads: {$groups->count()}  ·  leads that will be marked duplicate: $marked  ·  deleted: 0");
+    if ($groups->isEmpty()) {
+        return $this->info('No duplicates. The migration will only fill phone_key.');
+    }
+
+    $rows = [];
+    foreach ($groups as $key => $group) {
+        $keep = $group->first();
+        foreach ($group as $i => $lead) {
+            $rows[] = [
+                $i === 0 ? App\Support\LeadDuplicates::mask($key) : '',
+                $i === 0 ? 'KEEP' : "duplicate of #{$keep->id}",
+                '#'.$lead->id, Illuminate\Support\Carbon::parse($lead->created_at)->format('d M Y'),
+                Illuminate\Support\Str::limit($lead->name, 24), Illuminate\Support\Str::limit((string) $lead->business, 24),
+                App\Models\Lead::STATUSES[$lead->status] ?? $lead->status, App\Support\LeadDuplicates::mask($lead->phone),
+                $i === 0 ? '' : implode('; ', App\Support\LeadDuplicates::warnings($keep, $lead)),
+            ];
+        }
+    }
+    $this->table(['Number', 'Will be', 'Lead', 'Date', 'Name', 'Business', 'Status', 'As typed', 'Check'], $rows);
+    $this->line('A duplicate is never deleted: it gets duplicate_of_id = the kept lead, phone_key stays empty, and its details are copied to the kept lead\'s history.');
+})->purpose('Read-only: leads that share a phone number (what CRM step 2 will mark as duplicates)');
