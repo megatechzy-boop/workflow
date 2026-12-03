@@ -8,12 +8,17 @@ use App\Enums\Role;
 use App\Models\Calendar;
 use App\Models\Client;
 use App\Models\Content;
+use App\Models\MetaAdAccount;
+use App\Models\MetaBoost;
+use App\Models\MetaConnection;
 use App\Models\MetaPage;
 use App\Models\MetaPost;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\MetaPublisher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -214,6 +219,24 @@ class MetaTest extends TestCase
         $this->actingAs($this->admin)->get('/schedule?month=2026-12')->assertSee($card)->assertSee('10:30 AM · moved from 05 Nov');
     }
 
+    public function test_customer_opens_the_post_from_the_schedule(): void
+    {
+        $content = $this->approvedPost(); // Approved: the Customer may see it
+        $customer = User::factory()->create(['role' => Role::Client, 'client_id' => $content->task->item->calendar->client_id]);
+        $post = route('contents.show', $content);
+        $calendar = route('calendars.show', $content->task->item->calendar);
+
+        $this->actingAs($customer)->get('/schedule?month=2026-11')->assertSee($post)->assertDontSee($calendar)->assertDontSee(route('tasks.show', $content->task));
+        $this->get($post)->assertOk();
+
+        // Still with the team: the card opens the calendar, as before
+        $content->update(['status' => ContentStatus::Submitted]);
+        $this->get('/schedule?month=2026-11')->assertSee($calendar)->assertDontSee($post);
+
+        // The team still goes to the task
+        $this->actingAs($this->admin)->get('/schedule?month=2026-11')->assertSee(route('tasks.show', $content->task));
+    }
+
     public function test_no_caption_no_scheduling(): void
     {
         $page = MetaPage::create(['page_id' => '111', 'name' => 'Acme Yoga', 'access_token' => 'page-token', 'ig_user_id' => '999', 'ig_username' => 'acmeyoga']);
@@ -244,9 +267,9 @@ class MetaTest extends TestCase
     {
         $page = MetaPage::create(['page_id' => '111', 'name' => 'Acme Yoga', 'access_token' => 'page-token']);
         $content = $this->approvedPost(['facebook_post'], $page);
-        $account = \App\Models\MetaAdAccount::create(['account_id' => 'act_55', 'name' => 'Acme Ads', 'currency' => 'INR']);
+        $account = MetaAdAccount::create(['account_id' => 'act_55', 'name' => 'Acme Ads', 'currency' => 'INR']);
         $content->task->item->calendar->client->update(['meta_ad_account_id' => $account->id]);
-        \App\Models\MetaConnection::create(['user_token' => 'user-token']);
+        MetaConnection::create(['user_token' => 'user-token']);
         $post = MetaPost::create(['content_id' => $content->id, 'meta_page_id' => $page->id, 'platform' => 'facebook', 'status' => 'done', 'post_id' => '111_fb1']);
         $content->update(['status' => ContentStatus::Published]);
         Http::fake([
@@ -260,7 +283,7 @@ class MetaTest extends TestCase
         $this->actingAs($this->admin)->post(route('contents.boost', $post), ['daily_budget' => 300, 'days' => 7, 'city' => 'Solapur', 'radius_km' => 15, 'age_min' => 25, 'age_max' => 50])
             ->assertSessionHas('status', 'Boost is live: ₹300/day for 7 day(s).');
 
-        $boost = \App\Models\MetaBoost::sole();
+        $boost = MetaBoost::sole();
         $this->assertSame(['active', 'c1', 's1', 'ad1'], [$boost->status, $boost->campaign_id, $boost->adset_id, $boost->ad_id]);
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/act_55/adsets') && $r['daily_budget'] === 30000
             && json_decode($r['targeting'], true)['geo_locations']['cities'][0] === ['key' => '1035921', 'radius' => 15, 'distance_unit' => 'kilometer']);
@@ -360,11 +383,11 @@ class MetaTest extends TestCase
             '*/cont1?*' => Http::response(['status_code' => 'IN_PROGRESS']),
         ]);
 
-        \App\Support\MetaPublisher::process($ig->fresh());
+        MetaPublisher::process($ig->fresh());
         $this->assertSame([0, 'queued'], [$ig->fresh()->attempts, $ig->fresh()->status]); // waits for Facebook
 
         $fb->update(['status' => 'done', 'post_id' => '111_222']);
-        \App\Support\MetaPublisher::process($ig->fresh());
+        MetaPublisher::process($ig->fresh());
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/999/media') && $r['image_url'] === 'https://scontent.fbcdn.net/big.jpg');
         $this->assertSame('cont1', $ig->fresh()->container_id);
     }
@@ -372,7 +395,7 @@ class MetaTest extends TestCase
     public function test_png_is_sent_to_meta_as_jpeg(): void
     {
         $content = $this->approvedPost();
-        $png = \Illuminate\Http\UploadedFile::fake()->image('a.png', 20, 20);
+        $png = UploadedFile::fake()->image('a.png', 20, 20);
         Storage::disk('local')->put('contents/1/v1/a.png', file_get_contents($png->getPathname()));
         $media = $content->versions()->first()->media()->create(['kind' => 'image', 'path' => 'contents/1/v1/a.png', 'original_name' => 'a.png', 'sort_order' => 2]);
 

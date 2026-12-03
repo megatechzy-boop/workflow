@@ -6,6 +6,7 @@ use App\Enums\CalendarStatus;
 use App\Enums\Role;
 use App\Models\CalendarItem;
 use App\Models\Client;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -46,6 +47,17 @@ class ScheduleController extends Controller
             'brands' => $isCustomer ? collect() : Client::orderBy('name')->when($user->brandLimit(), fn ($q, $ids) => $q->whereIn('id', $ids))->get(['id', 'name']),
             'clientId' => $clientId,
         ]);
+    }
+
+    /** Where a card opens: the team goes to the task; the Customer to the post once it is theirs to see, else to the calendar */
+    public static function link(CalendarItem $item, User $user): string
+    {
+        if ($user->role !== Role::Client) {
+            return $item->task ? route('tasks.show', $item->task) : route('calendars.show', $item->calendar);
+        }
+        $post = $item->task?->contents->first(fn ($c) => $c->status->visibleToCustomer());
+
+        return $post ? route('contents.show', $post) : route('calendars.show', $item->calendar);
     }
 
     /** When the post goes out: the earliest Facebook / Instagram scheduled time, else the calendar's post date */
