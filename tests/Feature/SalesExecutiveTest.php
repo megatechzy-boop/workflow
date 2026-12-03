@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Support\Navigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** CRM step 1: the Sales Executive role, CRM permissions, and the fence around content pages */
@@ -88,27 +87,17 @@ class SalesExecutiveTest extends TestCase
         return collect(Navigation::sections($user))->mapWithKeys(fn ($s) => [$s['name'] => collect($s['items'])->pluck('label')->all()])->all();
     }
 
-    public function test_menu_and_phone_bar_before_the_crm_pages_exist(): void
+    public function test_menu_and_phone_bar(): void
     {
-        // No links to pages that are not built yet: no Sales section, no content pages
-        $this->assertSame(['' => ['Home', 'Chat'], 'Team' => ['Leaderboard']], $this->menu($this->sales));
-        $this->assertSame(['Home', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
-
         $smm = User::factory()->create(['role' => Role::SocialMediaManager]); // others unchanged
         $this->assertContains('calendars.index', collect(Navigation::items($smm))->pluck('route'));
-    }
-
-    public function test_menu_and_phone_bar_once_the_crm_pages_exist(): void
-    {
-        Route::middleware('auth')->get('/crm/leads', fn () => 'leads')->name('crm.leads.index');
-        Route::middleware('auth')->get('/crm/follow-ups', fn () => 'follow-ups')->name('crm.follow-ups.index');
-        Route::getRoutes()->refreshNameLookups();
+        $this->assertNotContains('crm.leads.index', collect(Navigation::items($smm))->pluck('route'));
 
         $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['My Leads', 'Follow-ups'], 'Team' => ['Leaderboard']], $this->menu($this->sales));
         $this->assertSame(['Home', 'My Leads', 'Follow-ups', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
 
-        // Only the Sales Executive gets "My Leads": Admin keeps Sales > Leads, WhatsApp
-        $this->assertSame(['Leads', 'WhatsApp'], $this->menu($this->admin)['Sales']);
+        // Only the Sales Executive gets "My Leads": Admin sees all leads as "Leads"
+        $this->assertSame(['Leads', 'Follow-ups', 'WhatsApp'], $this->menu($this->admin)['Sales']);
     }
 
     public function test_chat_only_the_all_team_group(): void

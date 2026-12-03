@@ -56,13 +56,18 @@ class Navigation
         $add('', 'Home', 'dashboard', 'home', 'dashboard');
         $add('', 'Chat', 'chat.index', 'chat', 'chat.*', array_sum(ChatMessage::unreadCounts($user)));
 
-        if ($user->hasPermission(Permission::ManageClients)) {
-            $add('Sales', 'Leads', 'leads.index', 'inbox', 'leads.*', Lead::where('status', 'new')->count());
-        }
-        // Sales Executive: their own CRM pages, each shown once it is built (no links to pages that do not exist yet)
-        foreach (self::SALES_PAGES as $route => [$label, $icon]) {
-            if ($user->isSalesExecutive() && Route::has($route)) {
-                $add('Sales', $label, $route, $icon, str_replace('.index', '.*', $route));
+        // CRM: Admin sees all leads ("Leads"), a Sales Executive their own ("My Leads"); badges = new leads / follow-ups due by tonight
+        if ($user->hasPermission(Permission::CrmAccess)) {
+            $mine = fn () => Lead::primary()->visibleTo($user);
+            $badges = [
+                'crm.leads.index' => $mine()->where('status', 'new')->count(),
+                'crm.follow-ups.index' => $mine()->whereIn('status', Lead::OPEN)->where('next_follow_up_at', '<=', now()->endOfDay())->count(),
+            ];
+            foreach (self::SALES_PAGES as $route => [$label, $icon]) {
+                if (Route::has($route)) {
+                    $add('Sales', $route === 'crm.leads.index' && $user->isAdmin() ? 'Leads' : $label, $route, $icon,
+                        str_replace('.index', '.*', $route), $badges[$route] ?? null);
+                }
             }
         }
         if ($user->hasPermission(Permission::WhatsAppChat)) {

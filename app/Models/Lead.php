@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,7 +22,21 @@ class Lead extends Model
 
     public const TIMELINES = ['Immediately', 'Within 2 weeks', 'Within a month', 'Just exploring'];
 
-    public const STATUSES = ['new' => 'New', 'contacted' => 'Contacted', 'won' => 'Won', 'lost' => 'Lost'];
+    /** Pipeline stages, in order */
+    public const STATUSES = ['new' => 'New', 'contacted' => 'Contacted', 'interested' => 'Interested', 'proposal' => 'Proposal',
+        'negotiation' => 'Negotiation', 'won' => 'Won', 'lost' => 'Lost'];
+
+    /** Badge colours per stage */
+    public const STAGE_BADGES = ['new' => 'bg-accent-50 text-accent-600', 'contacted' => 'bg-sky-100 text-sky-800', 'interested' => 'bg-blue-100 text-blue-800',
+        'proposal' => 'bg-purple-100 text-purple-800', 'negotiation' => 'bg-amber-100 text-amber-800', 'won' => 'bg-green-100 text-green-800', 'lost' => 'bg-red-100 text-red-700'];
+
+    /** Stages still being worked on */
+    public const OPEN = ['new', 'contacted', 'interested', 'proposal', 'negotiation'];
+
+    public const CHANNELS = ['manual' => 'Added by hand', 'excel' => 'Excel', 'website' => 'Website', 'meta_ads' => 'Meta ads', 'whatsapp' => 'WhatsApp'];
+
+    /** Quick notes on the lead page */
+    public const QUICK_NOTES = ['Called, no answer', 'Called, will call back', 'Interested, sending details', 'Price sent', 'Not interested'];
 
     protected $fillable = ['name', 'business', 'phone', 'alt_phone', 'email', 'city', 'needs', 'goal', 'budget', 'timeline', 'source', 'notes',
         'channel', 'source_detail', 'status', 'expected_value', 'lost_reason', 'remarks', 'client_id', 'assigned_to', 'created_by',
@@ -80,6 +95,39 @@ class Lead extends Model
     public function followUps(): HasMany
     {
         return $this->hasMany(LeadFollowUp::class)->orderBy('due_at');
+    }
+
+    /** Leads a user may open: Admin all; anyone else the leads assigned to them (or added by them and not assigned yet) */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $user->isAdmin() ? $query : $query->where(fn ($q) => $q->where('assigned_to', $user->id)
+            ->orWhere(fn ($w) => $w->whereNull('assigned_to')->where('created_by', $user->id)));
+    }
+
+    /** Without the repeat enquiries (they are shown on the first lead) */
+    public function scopePrimary(Builder $query): Builder
+    {
+        return $query->whereNull('duplicate_of_id');
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, self::OPEN, true);
+    }
+
+    /** Add a line to the history and mark the lead as worked on */
+    public function log(string $type, ?string $body = null, ?User $user = null, array $meta = []): LeadActivity
+    {
+        $activity = $this->activities()->create(['user_id' => $user?->id, 'type' => $type, 'body' => $body, 'meta' => $meta ?: null]);
+        $this->forceFill(['last_activity_at' => now()])->saveQuietly();
+
+        return $activity;
+    }
+
+    /** Earliest open follow-up, kept on the lead for lists and filters */
+    public function refreshNextFollowUp(): void
+    {
+        $this->forceFill(['next_follow_up_at' => $this->followUps()->whereNull('done_at')->min('due_at')])->saveQuietly();
     }
 
     /** "098765 43210" / "+91 98765-43210" => "919876543210" (for tel: and wa.me) */

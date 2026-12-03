@@ -25,6 +25,7 @@ use App\Http\Controllers\CustomerBillController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GbpPostController;
 use App\Http\Controllers\GoogleController;
+use App\Http\Controllers\CrmLeadController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MetaController;
@@ -187,8 +188,21 @@ Route::middleware(['auth', 'permission:manage_clients'])->group(function () {
     Route::resource('clients', ClientController::class)->except('show');
     Route::post('clients/{client}/onboarding-link', [OnboardingController::class, 'makeLink'])->name('clients.onboardingLink');
     Route::get('leads', [LeadController::class, 'index'])->name('leads.index');
-    Route::put('leads/{lead}', [LeadController::class, 'update'])->name('leads.update');
     Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
+});
+
+// CRM: Sales Executives (own leads) and Admin (all leads, assigns)
+Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.')->group(function () {
+    Route::get('leads', [CrmLeadController::class, 'index'])->name('leads.index');
+    Route::get('leads/create', [CrmLeadController::class, 'create'])->name('leads.create');
+    Route::post('leads', [CrmLeadController::class, 'store'])->name('leads.store');
+    Route::get('leads/{lead}', [CrmLeadController::class, 'show'])->name('leads.show');
+    Route::post('leads/{lead}/stage', [CrmLeadController::class, 'stage'])->name('leads.stage');
+    Route::post('leads/{lead}/notes', [CrmLeadController::class, 'note'])->name('leads.notes');
+    Route::post('leads/{lead}/assign', [CrmLeadController::class, 'assign'])->name('leads.assign');
+    Route::post('leads/{lead}/follow-ups', [CrmLeadController::class, 'storeFollowUp'])->name('leads.follow-ups.store');
+    Route::post('follow-ups/{followUp}/done', [CrmLeadController::class, 'doneFollowUp'])->name('follow-ups.done');
+    Route::get('follow-ups', [CrmLeadController::class, 'followUps'])->name('follow-ups.index');
 });
 
 // The browser reports an upload that broke on the way (Settings > Problem log)

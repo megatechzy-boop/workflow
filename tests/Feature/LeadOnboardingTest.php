@@ -21,19 +21,21 @@ class LeadOnboardingTest extends TestCase
         ];
     }
 
-    public function test_public_enquiry_creates_lead_and_notifies_ops(): void
+    public function test_public_enquiry_creates_lead_for_a_sales_executive_and_tells_admin(): void
     {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $sales = User::factory()->create(['role' => Role::SalesExecutive]);
         $manager = User::factory()->create(['role' => Role::Manager]);
-        $designer = User::factory()->create(['role' => Role::GraphicDesigner]);
 
         $this->get(route('enquiry.form'))->assertOk()->assertSee('What do you need help with?');
         $this->post(route('enquiry.submit'), $this->enquiry())->assertRedirect(route('enquiry.thanks'));
 
         $lead = Lead::sole();
-        $this->assertSame('new', $lead->status);
+        $this->assertSame(['new', 'website', $sales->id], [$lead->status, $lead->channel, $lead->assigned_to]);
         $this->assertSame('919876543210', $lead->phoneDigits());
-        $this->assertSame(1, $manager->notifications()->count());
-        $this->assertSame(0, $designer->notifications()->count());
+        $this->assertSame(1, $sales->notifications()->count());
+        $this->assertSame(1, $admin->notifications()->count());
+        $this->assertSame(0, $manager->notifications()->count()); // Ops Manager is not in the CRM
     }
 
     public function test_enquiry_needs_phone_and_ignores_bots(): void
@@ -49,10 +51,13 @@ class LeadOnboardingTest extends TestCase
         $smm = User::factory()->create(['role' => Role::SocialMediaManager]);
         $lead = Lead::create($this->enquiry());
 
+        $admin = User::factory()->create(['role' => Role::Admin]);
         $this->actingAs($smm)->get(route('leads.index'))->assertForbidden();
-        $this->actingAs($manager)->get(route('leads.index'))->assertOk()->assertSee('Zen Clinic');
+        $this->actingAs($admin)->get(route('leads.index'))->assertRedirect(route('crm.leads.index')); // old page => CRM list
+        $this->actingAs($admin)->get(route('crm.leads.index'))->assertOk()->assertSee('Zen Clinic');
 
-        $this->actingAs($manager)->post(route('leads.convert', $lead))->assertRedirect();
+        $this->actingAs($manager)->post(route('leads.convert', $lead))->assertForbidden(); // Admin converts
+        $this->actingAs($admin)->post(route('leads.convert', $lead))->assertRedirect();
         $this->assertSame('won', $lead->fresh()->status);
         $this->assertSame('Zen Clinic', $lead->fresh()->client->name);
     }

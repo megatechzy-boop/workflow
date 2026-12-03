@@ -42,7 +42,7 @@ class NavigationTest extends TestCase
 
         $this->assertSame([
             '' => ['Home', 'Chat'],
-            'Sales' => ['Leads', 'WhatsApp'],
+            'Sales' => ['Leads', 'Follow-ups', 'WhatsApp'],
             'Clients' => ['Clients', 'Reports'],
             'Content' => ['Calendars', 'Tasks', 'Approvals', 'Schedule', 'Assets'],
             'Marketing' => [
@@ -66,14 +66,14 @@ class NavigationTest extends TestCase
         $ops = $this->make(Role::Manager);
 
         $this->assertSame(['', 'Sales', 'Clients', 'Content', 'Marketing', 'Team'], array_keys($this->menu($ops)));
-        $this->assertSame(['Leads', 'WhatsApp'], $this->menu($ops)['Sales']);
+        $this->assertSame(['WhatsApp'], $this->menu($ops)['Sales']); // the CRM is Admin + Sales Executives only
         $this->assertSame(['Leaderboard'], $this->menu($ops)['Team']);
         $this->assertSame(['Home', 'Approvals', 'WhatsApp', 'Chat'], $this->tabs($ops));
 
         // Without the WhatsApp inbox: no WhatsApp item, Schedule stays in the tab bar
         DB::table('role_permissions')->where('role', Role::Manager->value)->where('permission', Permission::WhatsAppChat->value)->delete();
         $ops = $this->make(Role::Manager);
-        $this->assertSame(['Leads'], $this->menu($ops)['Sales']);
+        $this->assertArrayNotHasKey('Sales', $this->menu($ops));
         $this->assertSame(['Home', 'Schedule', 'Approvals', 'Chat'], $this->tabs($ops));
     }
 
@@ -143,12 +143,12 @@ class NavigationTest extends TestCase
         Lead::create(['name' => 'New enquiry', 'phone' => '9999999999', 'needs' => [], 'goal' => 'More leads', 'status' => 'new']);
 
         $page = $this->actingAs($admin)->get('/dashboard')->assertOk();
-        $page->assertSeeInOrder(['Sales', 'Leads', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
+        $page->assertSeeInOrder(['Sales', 'Leads', 'Follow-ups', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
             'Meta Ads', 'Ads', 'Team', 'Leaderboard', 'Accounts', 'Billing', 'Settings', 'Problem log']);
         $page->assertSee('<span x-show="!open" class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center" aria-label="1 waiting">1</span>', false);
         $this->assertSame(1, substr_count($page->getContent(), 'x-data="{ open: true }"')); // only the top items; Sales follows the saved choice
 
-        $leads = $this->get('/leads')->assertOk();
+        $leads = $this->get('/crm/leads')->assertOk();
         $this->assertSame(2, substr_count($leads->getContent(), 'x-data="{ open: true }"')); // Sales holds the open page
         $leads->assertSee('aria-current="page"', false);
     }

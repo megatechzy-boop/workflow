@@ -34,7 +34,7 @@ class LeadCrmSchemaTest extends TestCase
         $this->assertSame($first->id, $again->duplicate_of_id);
         $this->assertSame('website', $again->channel);
         $this->assertSame(2, Lead::count()); // nothing deleted
-        $this->assertSame('duplicate', $first->activities()->sole()->type);
+        $this->assertSame(1, $first->activities()->where('type', 'duplicate')->count());
         $this->assertSame([$again->id], $first->duplicates()->pluck('id')->all());
     }
 

@@ -46,8 +46,13 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
-  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, shown once their routes exist), Team (Leaderboard);
-  phone bar Home, My Leads, Follow-ups, Chat, More.
+  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`), Team (Leaderboard);
+  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, WhatsApp.
+  Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
+  the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
+  `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
+  makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
+  The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;
   the Tasks list tags rows that have files. The Designer / Editor of a row can always open its files.
 - Designers/Editors never see caption, hashtags or approver, and only see formats for their role.

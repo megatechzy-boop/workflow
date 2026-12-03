@@ -16,7 +16,7 @@ class RestrictSalesExecutive
     public const ALLOWED = [
         'dashboard', 'profile.*', 'logout', 'password.*', 'verification.*',
         'chat.*', 'leaderboard', 'attendance.checkIn', 'attendance.checkOut',
-        'notifications.*', 'push.*', 'problems.upload',
+        'notifications.*', 'push.*', 'problems.upload', 'crm.*',
     ];
 
     public function handle(Request $request, Closure $next): Response

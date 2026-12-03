@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\Permission;
+use App\Enums\Role;
 use App\Models\Client;
 use App\Models\Lead;
 use App\Models\User;
+use App\Support\LeadIntake;
 use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,13 +42,15 @@ class LeadController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ], ['phone.regex' => 'Enter a valid phone / WhatsApp number.', 'needs.required' => 'Pick at least one option.']);
 
-        $lead = Lead::create($data);
-
-        Notify::send(
-            User::where('is_active', true)->get()->filter(fn (User $u) => $u->hasPermission(Permission::ManageClients)),
-            'New enquiry', $lead->name.($lead->business ? " ({$lead->business})" : '').' · '.implode(', ', $lead->needs),
-            route('leads.index')
-        );
+        // CRM: assigned (least-loaded Sales Executive, else Admin) and that person is told by LeadIntake; Admins get a bell only
+        $lead = LeadIntake::capture($data, 'website');
+        if (! $lead->duplicate_of_id) {
+            Notify::send(
+                User::where('role', Role::Admin)->where('is_active', true)->whereKeyNot($lead->assigned_to)->get(),
+                'New enquiry', $lead->name.($lead->business ? " ({$lead->business})" : '').' · '.implode(', ', $lead->needs ?? []),
+                route('crm.leads.show', $lead), mail: false
+            );
+        }
 
         return redirect()->route('enquiry.thanks');
     }
@@ -57,35 +60,25 @@ class LeadController extends Controller
         return view('leads.thanks');
     }
 
-    public function index(Request $request): View
+    /** Old Leads page: the CRM list took its place */
+    public function index(): RedirectResponse
     {
-        $leads = Lead::with('client')
-            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
-            ->latest()->paginate(30)->withQueryString();
-
-        return view('leads.index', ['leads' => $leads, 'counts' => Lead::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')]);
+        return redirect()->route('crm.leads.index');
     }
 
-    public function update(Request $request, Lead $lead): RedirectResponse
+    /** Won: make the client (brand) from the lead and open it to pick a package (Admin only) */
+    public function convert(Request $request, Lead $lead): RedirectResponse
     {
-        $lead->update($request->validate([
-            'status' => ['required', Rule::in(array_keys(Lead::STATUSES))],
-            'remarks' => ['nullable', 'string', 'max:2000'],
-        ]));
-
-        return back()->with('status', 'Lead updated.');
-    }
-
-    /** Won: make the client (brand) from the lead and open it to pick a package */
-    public function convert(Lead $lead): RedirectResponse
-    {
+        abort_unless($request->user()->isAdmin(), 403);
         $client = $lead->client ?? Client::create([
             'name' => $lead->business ?: $lead->name,
             'contact_email' => $lead->email,
             'phone' => $lead->phone,
-            'notes' => trim("Contact: {$lead->name}\nNeeds: ".implode(', ', $lead->needs)."\nGoal: {$lead->goal}"),
+            'notes' => trim("Contact: {$lead->name}\nNeeds: ".implode(', ', $lead->needs ?? [])."\nGoal: {$lead->goal}"),
         ]);
-        $lead->update(['status' => 'won', 'client_id' => $client->id]);
+        $from = $lead->status;
+        $lead->update(['status' => 'won', 'client_id' => $client->id, 'won_at' => $lead->won_at ?? now(), 'lost_at' => null]);
+        $lead->log('converted', 'Made client: '.$client->name, $request->user(), $from === 'won' ? [] : ['from' => $from, 'to' => 'won']);
 
         return redirect()->route('clients.edit', $client)->with('status', 'Client created from the enquiry. Choose a package.');
     }
