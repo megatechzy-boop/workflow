@@ -31,6 +31,36 @@ class LeadDuplicates
             ->each(fn ($l) => $l->phone_key = MetaLead::phoneKey($l->phone));
     }
 
+    /**
+     * Fill phone_key on every lead. In a group the oldest keeps the number; the others get duplicate_of_id = the oldest
+     * and no phone_key (UNIQUE), and the oldest gets a history line for each. Nothing is deleted.
+     *
+     * @return array{keys: int, duplicates: int}
+     */
+    public static function apply(): array
+    {
+        $keys = 0;
+        $duplicates = 0;
+        DB::transaction(function () use (&$keys, &$duplicates) {
+            foreach (self::leads()->whereNotNull('phone_key')->groupBy('phone_key') as $group) {
+                $keep = $group->first();
+                DB::table('leads')->where('id', $keep->id)->update(['phone_key' => $keep->phone_key]);
+                $keys++;
+                foreach ($group->slice(1) as $lead) {
+                    DB::table('leads')->where('id', $lead->id)->update(['phone_key' => null, 'duplicate_of_id' => $keep->id]);
+                    DB::table('lead_activities')->insert([
+                        'lead_id' => $keep->id, 'type' => 'duplicate', 'created_at' => now(),
+                        'body' => "Same number enquired again: lead #{$lead->id} ({$lead->name}), status {$lead->status}".($lead->remarks ? ". Remarks: {$lead->remarks}" : ''),
+                        'meta' => json_encode(['lead_id' => $lead->id, 'status' => $lead->status, 'client_id' => $lead->client_id, 'at' => $lead->created_at]),
+                    ]);
+                    $duplicates++;
+                }
+            }
+        });
+
+        return ['keys' => $keys, 'duplicates' => $duplicates];
+    }
+
     /** "9876543210" => "******3210" (reports never show a whole number) */
     public static function mask(?string $phone): string
     {
