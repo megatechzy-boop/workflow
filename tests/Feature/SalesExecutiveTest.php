@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Navigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /** CRM step 1: the Sales Executive role, CRM permissions, and the fence around content pages */
@@ -39,10 +40,10 @@ class SalesExecutiveTest extends TestCase
         $smm = User::factory()->create(['role' => Role::SocialMediaManager]);
 
         $this->assertTrue($this->sales->hasPermission(Permission::CrmAccess));
-        $this->assertFalse($this->sales->hasPermission(Permission::CrmManage));
-        $this->assertTrue($manager->hasPermission(Permission::CrmManage));
+        $this->assertTrue($this->admin->hasPermission(Permission::CrmAccess));
+        $this->assertFalse($manager->hasPermission(Permission::CrmAccess)); // Ops Manager is not used for the CRM
         $this->assertFalse($smm->hasPermission(Permission::CrmAccess));
-        $this->assertTrue($this->admin->hasPermission(Permission::CrmManage));
+        $this->assertSame([], DB::table('role_permissions')->where('role', 'manager')->where('permission', 'like', 'crm%')->pluck('permission')->all());
         $this->assertSame('Sales Executive', Role::SalesExecutive->label());
     }
 
@@ -81,16 +82,33 @@ class SalesExecutiveTest extends TestCase
         $this->actingAs($this->sales)->get('/enquiry')->assertOk(); // public pages stay open
     }
 
-    public function test_menu_and_phone_tabs_have_no_content_pages(): void
+    /** ['' => ['Home', 'Chat'], 'Sales' => [...], 'Team' => ['Leaderboard']] */
+    private function menu(User $user): array
     {
-        $routes = collect(Navigation::items($this->sales))->pluck('route');
-        foreach (['calendars.index', 'schedule', 'assets.index', 'tasks.index', 'contents.index', 'whatsapp.index', 'clients.index'] as $route) {
-            $this->assertNotContains($route, $routes);
-        }
-        $this->assertSame(['dashboard', 'chat.index', 'leaderboard'], collect(Navigation::primary($this->sales))->pluck('route')->all());
+        return collect(Navigation::sections($user))->mapWithKeys(fn ($s) => [$s['name'] => collect($s['items'])->pluck('label')->all()])->all();
+    }
+
+    public function test_menu_and_phone_bar_before_the_crm_pages_exist(): void
+    {
+        // No links to pages that are not built yet: no Sales section, no content pages
+        $this->assertSame(['' => ['Home', 'Chat'], 'Team' => ['Leaderboard']], $this->menu($this->sales));
+        $this->assertSame(['Home', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
 
         $smm = User::factory()->create(['role' => Role::SocialMediaManager]); // others unchanged
         $this->assertContains('calendars.index', collect(Navigation::items($smm))->pluck('route'));
+    }
+
+    public function test_menu_and_phone_bar_once_the_crm_pages_exist(): void
+    {
+        Route::middleware('auth')->get('/crm/leads', fn () => 'leads')->name('crm.leads.index');
+        Route::middleware('auth')->get('/crm/follow-ups', fn () => 'follow-ups')->name('crm.follow-ups.index');
+        Route::getRoutes()->refreshNameLookups();
+
+        $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['My Leads', 'Follow-ups'], 'Team' => ['Leaderboard']], $this->menu($this->sales));
+        $this->assertSame(['Home', 'My Leads', 'Follow-ups', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
+
+        // Only the Sales Executive gets "My Leads": Admin keeps Sales > Leads, WhatsApp
+        $this->assertSame(['Leads', 'WhatsApp'], $this->menu($this->admin)['Sales']);
     }
 
     public function test_chat_only_the_all_team_group(): void
@@ -108,19 +126,18 @@ class SalesExecutiveTest extends TestCase
     {
         $this->actingAs($this->admin)->get('/admin/roles')->assertOk()->assertSee('Sales Executive');
         $this->actingAs($this->admin)->put('/admin/roles', ['grant' => [
-            'manager' => ['crm_manage'],
-            'sales_executive' => ['crm_access', 'crm_manage', 'manage_calendars', 'whatsapp_chat'],
+            'sales_executive' => ['crm_access', 'manage_calendars', 'whatsapp_chat'],
         ]])->assertSessionHasNoErrors();
-        $this->assertEqualsCanonicalizing(['crm_access', 'crm_manage'],
-            DB::table('role_permissions')->where('role', 'sales_executive')->pluck('permission')->all());
+        $this->assertSame(['crm_access'], DB::table('role_permissions')->where('role', 'sales_executive')->pluck('permission')->all());
 
+        DB::table('role_permissions')->where('role', 'sales_executive')->delete(); // so it can be given as an extra
         $this->actingAs($this->admin)->get("/admin/users/{$this->sales->id}/edit")->assertOk()
-            ->assertSee('CRM: all leads')->assertDontSee('Create / edit / submit content calendars');
+            ->assertSee('CRM: work on own leads')->assertDontSee('Create / edit / submit content calendars');
         $this->actingAs($this->admin)->put("/admin/users/{$this->sales->id}", [
             'name' => 'Sam Sales', 'email' => $this->sales->email, 'role' => 'sales_executive', 'is_active' => '1',
-            'extra_permissions' => ['assign_tasks', 'crm_manage'], 'brands' => [$this->client->id],
+            'extra_permissions' => ['assign_tasks', 'crm_access'], 'brands' => [$this->client->id],
         ])->assertSessionHasNoErrors();
-        $this->assertSame(['crm_manage'], $this->sales->fresh()->extraPermissions());
+        $this->assertSame(['crm_access'], $this->sales->fresh()->extraPermissions());
         $this->assertSame(0, $this->sales->brands()->count());
     }
 

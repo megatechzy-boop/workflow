@@ -14,6 +14,7 @@ use App\Models\MetaLead;
 use App\Models\Problem;
 use App\Models\User;
 use App\Models\WhatsAppChat;
+use Illuminate\Support\Facades\Route;
 
 /** One menu definition for the desktop sidebar, the phone tab bar and the phone "More" sheet */
 class Navigation
@@ -29,6 +30,12 @@ class Navigation
         'Team' => 'users',
         'Accounts' => 'banknotes',
         'Settings' => 'cog',
+    ];
+
+    /** Sales Executive's CRM pages (route => [label, icon]); they also make up the Sales Executive's phone bar */
+    public const SALES_PAGES = [
+        'crm.leads.index' => ['My Leads', 'inbox'],
+        'crm.follow-ups.index' => ['Follow-ups', 'bell'],
     ];
 
     /** @return array<int, array{label: string, route: string, icon: string, active: string|string[], group: string, sub: string, badge?: int}> */
@@ -51,6 +58,12 @@ class Navigation
 
         if ($user->hasPermission(Permission::ManageClients)) {
             $add('Sales', 'Leads', 'leads.index', 'inbox', 'leads.*', Lead::where('status', 'new')->count());
+        }
+        // Sales Executive: their own CRM pages, each shown once it is built (no links to pages that do not exist yet)
+        foreach (self::SALES_PAGES as $route => [$label, $icon]) {
+            if ($user->isSalesExecutive() && Route::has($route)) {
+                $add('Sales', $label, $route, $icon, str_replace('.index', '.*', $route));
+            }
         }
         if ($user->hasPermission(Permission::WhatsAppChat)) {
             $add('Sales', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::where('unread', '>', 0)->count());
@@ -155,8 +168,11 @@ class Navigation
     public static function primary(User $user): array
     {
         $items = collect(self::items($user))->keyBy('route');
+        // Sales Executive: Home, My Leads, Follow-ups, Chat (the CRM tabs appear once those pages are built); Leaderboard is under More
         if ($user->isSalesExecutive()) {
-            return $items->only(['dashboard', 'chat.index', 'leaderboard'])->values()->all(); // CRM tabs come with the CRM pages
+            $tabs = ['dashboard', ...array_keys(self::SALES_PAGES), 'chat.index'];
+
+            return $items->only($tabs)->sortBy(fn ($i, $route) => array_search($route, $tabs, true))->values()->all();
         }
         $work = $user->role->isCreator() ? 'tasks.index' : 'contents.index';
         $second = $user->role === Role::Client || $user->role->isCreator() ? 'calendars.index' : 'schedule';
