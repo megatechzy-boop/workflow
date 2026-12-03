@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->web(append: [
             \App\Http\Middleware\LogoutInactiveUser::class,
+            \App\Http\Middleware\RestrictSalesExecutive::class,
             \App\Http\Middleware\UploadRedirectAsJson::class,
             \App\Http\Middleware\SecurityHeaders::class,
         ]);

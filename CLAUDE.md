@@ -42,6 +42,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - One content format per calendar row; platforms can be several. A same-day Post and Reel are two rows.
 - Draft rows may have no date (import or form); every row needs a date before the calendar is submitted.
 - Roles: Admin, Operation Manager (`manager`), Social Media Manager, Graphic Designer, Video Editor, Customer (`client`).
+- CRM (branch `crm`, built step by step): role Sales Executive (`sales_executive`) gets only CRM permissions ("CRM: own leads" `crm_access`;
+  "CRM: all leads" `crm_manage`, Ops Manager by default; `Permission::allowedFor`). `RestrictSalesExecutive` lets them open only the pages in
+  its ALLOWED list (Home, Chat "All team" group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;
   the Tasks list tags rows that have files. The Designer / Editor of a row can always open its files.
 - Designers/Editors never see caption, hashtags or approver, and only see formats for their role.

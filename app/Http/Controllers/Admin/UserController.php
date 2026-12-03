@@ -132,7 +132,10 @@ class UserController extends Controller
             return;
         }
 
-        $selected = in_array($user->role, [Role::Admin, Role::Client], true) ? [] : array_unique($request->input('extra_permissions', []));
+        $selected = in_array($user->role, [Role::Admin, Role::Client], true) ? [] : array_values(array_filter(
+            array_unique($request->input('extra_permissions', [])),
+            fn ($p) => Permission::from($p)->allowedForRole($user->role) // Sales Executive: CRM permissions only
+        ));
 
         DB::transaction(function () use ($user, $selected) {
             DB::table('user_permissions')->where('user_id', $user->id)->delete();
@@ -143,7 +146,7 @@ class UserController extends Controller
     /** Team brands; a Customer has only client_id */
     private function syncBrands(Request $request, User $user): void
     {
-        $user->brands()->sync($user->role === Role::Client ? [] : array_map('intval', $request->input('brands', [])));
+        $user->brands()->sync(in_array($user->role, [Role::Client, Role::SalesExecutive], true) ? [] : array_map('intval', $request->input('brands', [])));
     }
 
     private function validated(Request $request, ?User $user = null): array

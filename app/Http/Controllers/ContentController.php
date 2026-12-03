@@ -180,7 +180,7 @@ class ContentController extends Controller
             'version' => $version,
             // @mention hints (Customers do not get the team list)
             'handles' => $request->user()->role === Role::Client ? collect()
-                : User::where('role', '!=', Role::Client)->where('is_active', true)->orderBy('name')->get()->map->handle(),
+                : User::whereNotIn('role', [Role::Client, Role::SalesExecutive])->where('is_active', true)->orderBy('name')->get()->map->handle(),
         ]);
     }
 
@@ -274,7 +274,7 @@ class ContentController extends Controller
         $url = route('contents.show', $content);
         $label = ['approved' => $final ? 'Approved' : 'Approved by SMM, now with the Customer', 'revision' => 'Revision required', 'rejected' => 'Rejected'][$data['action']];
         Notify::send([$content->task->assignee], "Content: $label", $this->title($content).($data['body'] ? ' — '.$data['body'] : ''), $url);
-        Notify::send(Notify::mentioned($data['body'] ?? null), 'You were mentioned', $request->user()->name.': '.$data['body'], $url);
+        Notify::send(Notify::mentioned($data['body'] ?? null)->reject->isSalesExecutive(), 'You were mentioned', $request->user()->name.': '.$data['body'], $url);
         if ($notifyCustomers && $data['action'] === 'approved' && ! $final) {
             Notify::send($this->customers($content), 'Content ready for your approval', $this->title($content).' is ready for your approval.', $url);
         }
@@ -352,7 +352,7 @@ class ContentController extends Controller
         ]);
 
         $url = route('contents.show', [$content, 'v' => $data['version']]);
-        $mentioned = Notify::mentioned($data['body']);
+        $mentioned = Notify::mentioned($data['body'])->reject->isSalesExecutive(); // Sales cannot open posts
         Notify::send($mentioned, 'You were mentioned', $request->user()->name.' ('.$this->title($content).'): '.$data['body'], $url);
         // Also tell the member + approver (skip anyone already mentioned)
         Notify::send(

@@ -61,7 +61,8 @@ class ChatMessage extends Model
     /** Members of a room (for mentions / notifications) */
     public static function membersOf(string $room): Collection
     {
-        $staff = User::where('is_active', true)->where('role', '!=', Role::Client);
+        $staff = User::where('is_active', true)->where('role', '!=', Role::Client)
+            ->when($room !== 'team', fn ($q) => $q->where('role', '!=', Role::SalesExecutive)); // Sales: All team group only
         if (str_starts_with($room, 'client:')) {
             $clientId = (int) substr($room, 7);
 

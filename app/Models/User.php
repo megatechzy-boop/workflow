@@ -91,6 +91,9 @@ class User extends Authenticatable
         if ($this->role === Role::Client) {
             return false; // Customers never get internal permissions
         }
+        if (! $permission->allowedForRole($this->role)) {
+            return false; // Sales Executive: CRM permissions only, whatever is stored
+        }
 
         $this->permissionCache ??= DB::table('role_permissions')->where('role', $this->role->value)->pluck('permission')
             ->merge(DB::table('user_permissions')->where('user_id', $this->id)->pluck('permission'))
@@ -113,6 +116,7 @@ class User extends Authenticatable
         return static::where('is_active', true)->where('role', '!=', Role::Client)
             ->where(fn ($q) => $q->whereIn('role', $roles)->orWhereIn('id', $ids))
             ->orderBy('name')->get() // whole users: Notify needs is_active and the email
+            ->filter(fn (User $u) => $permission->allowedForRole($u->role))->values()
             ->when($clientId, fn ($users) => $users->filter(fn (User $u) => $u->canSeeBrand($clientId))->values()); // only people who may open this brand
     }
 
@@ -150,6 +154,9 @@ class User extends Authenticatable
     /** Social Media Manager with brands ticked (Admin > Users) works only on those brands; null = all brands */
     public function brandLimit(): ?array
     {
+        if ($this->role === Role::SalesExecutive) {
+            return [0]; // no brand at all: Sales Executives do not work on client content
+        }
         if ($this->role !== Role::SocialMediaManager) {
             return null;
         }
@@ -183,6 +190,12 @@ class User extends Authenticatable
         return fn ($q) => $user->seesAllDrafts() ? $q
             : $q->where(fn ($w) => $w->where('status', '!=', CalendarStatus::Draft)->orWhere('created_by', $user->id)
                 ->when($user->seesOnlyOwnRows(), fn ($o) => $o->orWhereHas('items.task', fn ($t) => $t->where('assigned_to', $user->id))));
+    }
+
+    /** Sales Executive: CRM only (see RestrictSalesExecutive for the pages they may open) */
+    public function isSalesExecutive(): bool
+    {
+        return $this->role === Role::SalesExecutive;
     }
 
     public function isAdmin(): bool

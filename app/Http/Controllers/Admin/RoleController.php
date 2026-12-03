@@ -37,7 +37,9 @@ class RoleController extends Controller
             $rows = [];
             foreach ($roleValues as $role) {
                 foreach (array_unique($data['grant'][$role] ?? []) as $permission) {
-                    $rows[] = ['role' => $role, 'permission' => $permission];
+                    if (Permission::from($permission)->allowedForRole(Role::from($role))) { // Sales: CRM only
+                        $rows[] = ['role' => $role, 'permission' => $permission];
+                    }
                 }
             }
             DB::table('role_permissions')->insert($rows);
@@ -49,6 +51,6 @@ class RoleController extends Controller
     /** Admin always has all; Customers never get internal permissions */
     private function editableRoles(): array
     {
-        return [Role::Manager, Role::SocialMediaManager, Role::GraphicDesigner, Role::VideoEditor];
+        return [Role::Manager, Role::SocialMediaManager, Role::GraphicDesigner, Role::VideoEditor, Role::SalesExecutive];
     }
 }

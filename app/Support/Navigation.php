@@ -36,15 +36,20 @@ class Navigation
             $add('', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::where('unread', '>', 0)->count());
         }
 
-        $add('Content', 'Calendars', 'calendars.index', 'calendar', 'calendars.*');
+        $contentTeam = ! $user->isSalesExecutive(); // Sales Executives get no content pages
+        if ($contentTeam) {
+            $add('Content', 'Calendars', 'calendars.index', 'calendar', 'calendars.*');
+        }
         if ($seesTasks) {
             $add('Content', $user->hasPermission(Permission::ViewAllTasks) ? 'Tasks' : 'My Tasks', 'tasks.index', 'check', 'tasks.*');
         }
         if ($seesApprovals) {
             $add('Content', 'Approvals', 'contents.index', 'inbox', 'contents.*');
         }
-        $add('Content', 'Schedule', 'schedule', 'grid', 'schedule');
-        $add('Content', 'Assets', 'assets.index', 'photo', 'assets.*');
+        if ($contentTeam) {
+            $add('Content', 'Schedule', 'schedule', 'grid', 'schedule');
+            $add('Content', 'Assets', 'assets.index', 'photo', 'assets.*');
+        }
 
         if ($publishes) {
             $add('Social media', 'Comments', 'meta.comments', 'chat', 'meta.comments*',
@@ -107,6 +112,9 @@ class Navigation
     public static function primary(User $user): array
     {
         $items = collect(self::items($user))->keyBy('route');
+        if ($user->isSalesExecutive()) {
+            return $items->only(['dashboard', 'chat.index', 'leaderboard'])->values()->all(); // CRM tabs come with the CRM pages
+        }
         $work = $user->role->isCreator() ? 'tasks.index' : 'contents.index';
         $second = $user->role === Role::Client || $user->role->isCreator() ? 'calendars.index' : 'schedule';
 

@@ -17,6 +17,8 @@ enum Permission: string
     case ViewPrices = 'view_prices';
     case WhatsAppChat = 'whatsapp_chat';
     case QuickPost = 'quick_post';
+    case CrmAccess = 'crm_access';
+    case CrmManage = 'crm_manage';
 
     public function label(): string
     {
@@ -33,6 +35,8 @@ enum Permission: string
             self::ViewPrices => 'See package prices',
             self::WhatsAppChat => 'WhatsApp inbox (chat with clients on the company number)',
             self::QuickPost => 'Quick post: upload and publish without a calendar or Customer approval',
+            self::CrmAccess => 'CRM: work on own leads (add, update, follow-ups)',
+            self::CrmManage => 'CRM: all leads, assign, import, team reports',
         };
     }
 
@@ -40,10 +44,27 @@ enum Permission: string
     public static function defaults(): array
     {
         return [
-            Role::Manager->value => [self::ManageClients, self::ManageCalendars, self::ApproveCalendar, self::AssignTasks, self::PublishContent, self::ViewAllTasks, self::UploadAnyContent, self::ViewPrices, self::WhatsAppChat],
+            Role::Manager->value => [self::ManageClients, self::ManageCalendars, self::ApproveCalendar, self::AssignTasks, self::PublishContent, self::ViewAllTasks, self::UploadAnyContent, self::ViewPrices, self::WhatsAppChat, self::CrmManage],
             Role::SocialMediaManager->value => [self::ManageCalendars, self::AssignTasks, self::ApproveContent, self::PublishContent, self::ViewAllTasks],
             Role::GraphicDesigner->value => [],
             Role::VideoEditor->value => [],
+            Role::SalesExecutive->value => [self::CrmAccess],
         ];
+    }
+
+    /**
+     * Permissions a role can have at all (Roles page, Users > Edit, and checked in User::hasPermission).
+     * Null = no limit. A Sales Executive only gets CRM permissions: never content, clients or settings.
+     */
+    public static function allowedFor(?Role $role): ?array
+    {
+        return $role === Role::SalesExecutive ? [self::CrmAccess, self::CrmManage] : null;
+    }
+
+    public function allowedForRole(?Role $role): bool
+    {
+        $allowed = self::allowedFor($role);
+
+        return $allowed === null || in_array($this, $allowed, true);
     }
 }

@@ -34,9 +34,13 @@
                                     <td class="px-4 py-3 text-center"><input type="checkbox" checked disabled class="rounded border-gray-300 text-gray-400" aria-label="Admin: {{ $permission->label() }}"></td>
                                     @foreach ($roles as $role)
                                         <td class="px-4 py-3 text-center">
-                                            <input type="checkbox" name="grant[{{ $role->value }}][]" value="{{ $permission->value }}"
-                                                class="rounded border-gray-300" aria-label="{{ $role->label() }}: {{ $permission->label() }}"
-                                                @checked(in_array($permission->value, $granted[$role->value] ?? [], true))>
+                                            @if ($permission->allowedForRole($role))
+                                                <input type="checkbox" name="grant[{{ $role->value }}][]" value="{{ $permission->value }}"
+                                                    class="rounded border-gray-300" aria-label="{{ $role->label() }}: {{ $permission->label() }}"
+                                                    @checked(in_array($permission->value, $granted[$role->value] ?? [], true))>
+                                            @else
+                                                <span class="text-gray-300" title="Not for this role">—</span>
+                                            @endif
                                         </td>
                                     @endforeach
                                 </tr>
@@ -50,6 +54,7 @@
             <p class="text-xs text-gray-500">
                 These workflow rules do not change with permissions: the assigned Designer/Editor uploads their own content,
                 the Approver chosen at upload reviews it, and Customers only approve their own brand's calendar.
+                Sales Executives only get CRM permissions and never open content, clients or settings pages.
             </p>
         </div>
     </div>

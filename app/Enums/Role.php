@@ -10,6 +10,7 @@ enum Role: string
     case GraphicDesigner = 'graphic_designer';      // Post / Carousel
     case VideoEditor = 'video_editor';              // Reel
     case Client = 'client';                         // Customer
+    case SalesExecutive = 'sales_executive';        // CRM: own leads only, no content work
 
     public function label(): string
     {
@@ -20,6 +21,7 @@ enum Role: string
             self::GraphicDesigner => 'Graphic Designer',
             self::VideoEditor => 'Video Editor',
             self::Client => 'Customer',
+            self::SalesExecutive => 'Sales Executive',
         };
     }
 

@@ -54,7 +54,7 @@
                             </select>
                             <x-input-error :messages="$errors->get('client_id')" class="mt-2" />
                         </div>
-                        <fieldset x-show="role !== 'client'" x-cloak>
+                        <fieldset x-show="role !== 'client' && role !== 'sales_executive'" x-cloak>
                             <legend class="block font-medium text-sm text-gray-700">Brands this member works on</legend>
                             <p class="text-xs text-gray-500 mt-0.5">Auto-assign gives their tasks only to these members; an SMM here becomes the default approver. None ticked = works on all brands.</p>
                             <div class="mt-2 grid sm:grid-cols-2 gap-2">
@@ -95,7 +95,7 @@
                         <fieldset class="border border-gray-200 rounded-md p-4">
                             <legend class="px-1 text-sm font-medium text-gray-700">Extra permissions (on top of the role)</legend>
                             <div class="grid sm:grid-cols-2 gap-2 mt-1">
-                                @foreach ($permissions as $p)
+                                @foreach (array_filter($permissions, fn ($p) => $p->allowedForRole($user->role)) as $p)
                                     @php($viaRole = in_array($p->value, $fromRole, true))
                                     <label class="flex items-start gap-2 text-sm {{ $viaRole ? 'text-gray-400' : 'text-gray-700' }}">
                                         <input type="checkbox" name="extra_permissions[]" value="{{ $p->value }}" class="mt-0.5 rounded border-gray-300"
