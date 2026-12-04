@@ -209,6 +209,7 @@ class MetaTest extends TestCase
 
     public function test_schedule_shows_the_post_on_its_scheduled_day(): void
     {
+        $this->travelTo('2026-11-20 09:00'); // fixed "today": the publish time below must stay in the future
         $page = MetaPage::create(['page_id' => '111', 'name' => 'Acme Yoga', 'access_token' => 'page-token', 'ig_user_id' => '999', 'ig_username' => 'acmeyoga']);
         $content = $this->approvedPost(page: $page); // calendar post date: 5 Nov 2026
         $card = route('tasks.show', $content->task); // the post's card links to its task
