@@ -42,7 +42,7 @@
                             <div class="space-y-1 mt-1">
                                 @foreach ($byDay[$day] ?? [] as $item)
                                     @php([$label, $color] = App\Http\Controllers\ScheduleController::status($item))
-                                    @php($link = $item->task && ! auth()->user()->hasRole('client') ? route('tasks.show', $item->task) : route('calendars.show', $item->calendar))
+                                    @php($link = App\Http\Controllers\ScheduleController::link($item, auth()->user()))
                                     <a href="{{ $link }}" class="block rounded px-1.5 py-1 {{ $color }} hover:ring-1 hover:ring-gray-400" title="{{ $item->typeLabel() }}">
                                         @unless ($clientId)<span class="font-semibold">{{ $item->calendar->client->name }}</span> · @endunless
                                         {{ collect($item->formats())->map->label()->implode(', ') }}
