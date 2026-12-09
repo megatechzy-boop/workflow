@@ -45,12 +45,50 @@ async function networkReason(data) {
     return navigator.onLine ? 'network' : 'offline';
 }
 
+// Post pictures (inputs marked data-shrink) go as JPG, longest side 2160 px: a PNG slide is often 5-10 MB and breaks on
+// slow mobile internet. Left as they are: small JPG / WebP, pictures with see-through parts, and when JPG is not smaller.
+const SHRINK_SIDE = 2160;
+const SHRINK_OVER = 1572864; // 1.5 MB
+
+export async function shrinkImage(file) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || (file.type !== 'image/png' && file.size <= SHRINK_OVER)) return file;
+    try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, SHRINK_SIDE / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+        if (file.type !== 'image/jpeg') {
+            const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) return file; // see-through: JPG would turn it black
+        }
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        if (!blob || blob.size >= file.size) return file;
+        return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+    } catch (err) {
+        return file; // browser cannot read it: send as it is
+    }
+}
+
 window.addEventListener('online', sendReports);
 window.addEventListener('load', sendReports);
+
+// A connection that dies on slow mobile internet often gives no error at all: the browser just waits.
+// No byte sent for STALL ms = stuck; after the last byte the app answers within ANSWER ms (a video longer: it is saved first).
+export const timeouts = { stall: 45000, answer: 120000, answerVideo: 300000 };
 
 /** POST a FormData with progress. Resolves with the XHR (status, responseText). */
 export function sendWithProgress(url, data, { method = 'POST', headers = {}, onProgress } = {}) {
     const xhr = new XMLHttpRequest();
+    const hasVideo = [...data.values()].some((v) => v instanceof File && v.type.startsWith('video/'));
+    let timer = null, timedOut = null;
+    const wait = (ms, reason) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { timedOut = reason; xhr.abort(); }, ms);
+    };
     const promise = new Promise((resolve, reject) => {
         xhr.open(method, url);
         Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
@@ -59,23 +97,35 @@ export function sendWithProgress(url, data, { method = 'POST', headers = {}, onP
             if (!e.lengthComputable) return;
             percent = e.total ? Math.floor((e.loaded / e.total) * 100) : 0;
             onProgress?.(e.loaded, e.total);
+            if (e.loaded < e.total) wait(timeouts.stall, 'stalled');
         };
+        xhr.upload.onload = () => { percent = 100; wait(hasVideo ? timeouts.answerVideo : timeouts.answer, 'noanswer'); };
         xhr.onload = () => {
+            clearTimeout(timer);
             // 403 / 419 / 422 / 500 are recorded by the app itself
             if (xhr.status === 413 || xhr.status > 500) reportUpload(url, data, percent, 'server', xhr.status);
             resolve(xhr);
         };
         xhr.onerror = async () => {
+            clearTimeout(timer);
             const reason = await networkReason(data);
             reportUpload(url, data, percent, reason);
             reject(Object.assign(new Error('network'), { reason, percent }));
         };
-        xhr.onabort = () => reject(new Error('aborted'));
+        xhr.onabort = () => {
+            clearTimeout(timer);
+            if (!timedOut) return reject(new Error('aborted'));
+            reportUpload(url, data, percent, timedOut);
+            reject(Object.assign(new Error('network'), { reason: timedOut, percent }));
+        };
         xhr.send(data);
+        wait(timeouts.stall, 'stalled');
     });
     promise.abort = () => xhr.abort();
     return promise;
 }
+
+const pctDone = (q) => q('[data-pct]').textContent === '100%'; // the "server is saving" line is not true any more
 
 function overlay(fileLabel) {
     // Full screen on purpose: a phone stops the upload when the person switches tab / app or locks the screen
@@ -120,13 +170,17 @@ function overlay(fileLabel) {
             q('[data-file]').textContent = name;
             q('[data-bar]').style.width = '0%';
         },
-        fail(message, retry = null) {
+        note(text) { q('[data-size]').textContent = text; },
+        label(text) { q('[data-file]').textContent = text; }, // file names stay text
+        fail(message, retry = null, label = 'Try again') {
             const title = q('[data-title]').textContent;
             q('[data-title]').textContent = message;
             q('[data-title]').classList.add('text-red-600');
             q('[data-warn]').classList.add('hidden');
+            if (pctDone(q)) q('[data-size]').textContent = '';
             q('[data-cancel]').textContent = 'Close';
             q('[data-retry]').classList.toggle('hidden', !retry);
+            q('[data-retry]').textContent = label;
             q('[data-retry]').onclick = () => {
                 q('[data-title]').textContent = title.replace('Saving', 'Uploading');
                 q('[data-title]').classList.remove('text-red-600');
@@ -179,18 +233,36 @@ document.addEventListener('submit', async (e) => {
     // Forms marked data-split-upload (assets, customer row files): one request per file, so the server's
     // per-request size limit counts each video alone. Others (a carousel's slides) go in one request.
     const split = 'splitUpload' in form.dataset && inputs.length === 1 && inputs[0].files.length > 1;
-    const files = split ? [...inputs[0].files] : [null];
     const base = new FormData(form, e.submitter);
 
     const allFiles = inputs.flatMap((i) => [...i.files]);
     const ui = overlay(allFiles.length === 1 ? allFiles[0].name : allFiles.length + ' files');
     const buttons = [...form.querySelectorAll('button, [type=submit]')];
     buttons.forEach((b) => (b.disabled = true));
+
+    // Post pictures go smaller first (the same picture is not made twice when the form is sent again)
+    const shrinkInputs = inputs.filter((i) => 'shrink' in i.dataset);
+    if (shrinkInputs.length) {
+        const picked = shrinkInputs.flatMap((i) => [...i.files]);
+        ui.note('Making pictures smaller…');
+        const swap = new Map();
+        for (const file of picked) swap.set(file, await shrinkImage(file));
+        const before = picked.reduce((sum, f) => sum + f.size, 0), after = picked.reduce((sum, f) => sum + swap.get(f).size, 0);
+        if (after < before) {
+            const names = new Set(shrinkInputs.map((i) => i.name));
+            const entries = [...base.entries()];
+            names.forEach((name) => base.delete(name));
+            entries.forEach(([key, value]) => { if (names.has(key)) base.append(key, swap.get(value) ?? value); });
+            ui.label((allFiles.length === 1 ? allFiles[0].name.replace(/\.[^.]*$/, '') + '.jpg' : allFiles.length + ' files') + ' · made smaller: ' + mb(before) + ' → ' + mb(after));
+        }
+        ui.note('');
+    }
+    const files = split ? [...inputs[0].files] : [null];
     let request = null, cancelled = false, finished = false, closed = null;
     let guard = keepAwake();
     const reset = () => { guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.remove(); };
     ui.onCancel(() => { if (finished) { reset(); closed?.(); return; } cancelled = true; request?.abort(); });
-    const stop = (message, retry) => { finished = true; guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.fail(message, retry); };
+    const stop = (message, retry, label) => { finished = true; guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.fail(message, retry, label); };
 
     let redirect = null;
     for (let index = 0; index < files.length; index++) {
@@ -219,12 +291,14 @@ document.addEventListener('submit', async (e) => {
                 return;
             }
             if (err.percent >= 100) { // all sent, only the answer got lost: sending again could save it twice
-                stop('The connection broke at the end. Reload the page to see if it was saved.');
+                stop(err.reason === 'noanswer' ? 'No answer from the server. Reload the page to see if it was saved.'
+                    : 'The connection broke at the end. Reload the page to see if it was saved.', () => window.location.reload(), 'Reload');
                 return;
             }
             const again = await new Promise((resolve) => {
                 closed = () => resolve(false);
-                stop('Network problem. Check the internet and try again.', () => resolve(true));
+                stop(err.reason === 'stalled' ? 'Connection stopped. Check the internet and try again.'
+                    : 'Network problem. Check the internet and try again.', () => resolve(true));
             });
             closed = null;
             if (!again) {

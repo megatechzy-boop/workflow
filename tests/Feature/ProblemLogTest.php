@@ -92,6 +92,16 @@ class ProblemLogTest extends TestCase
         $this->assertStringContainsString('post.png stopped at 91%', $problem->detail);
     }
 
+    public function test_stuck_upload_and_lost_answer_are_logged(): void
+    {
+        $send = ['path' => '/contents/60/resubmit', 'file' => 'slide.jpg', 'at' => now()->getTimestampMs()];
+        $this->actingAs($this->smm)->postJson(route('problems.upload'), ['reason' => 'stalled', 'percent' => 17] + $send)->assertNoContent();
+        $this->postJson(route('problems.upload'), ['reason' => 'noanswer', 'percent' => 100] + $send)->assertNoContent();
+
+        $this->assertEqualsCanonicalizing(['Upload stopped: no progress (connection stuck)', 'No answer after the upload (check if it was saved)'],
+            Problem::pluck('title')->all());
+    }
+
     public function test_only_the_admin_sees_filters_and_solves_and_it_comes_back(): void
     {
         ProblemLog::record('upload', 'Broke upload', 'a.png', 'POST /x', $this->smm->id);

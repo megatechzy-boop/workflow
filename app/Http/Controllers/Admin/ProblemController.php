@@ -43,10 +43,11 @@ class ProblemController extends Controller
     public function upload(Request $request): Response
     {
         $data = $request->validate(['path' => 'required|string|max:300', 'file' => 'nullable|string|max:300', 'percent' => 'required|integer|between:0,100',
-            'reason' => 'required|in:network,offline,file,server', 'status' => 'nullable|integer|between:400,599',
+            'reason' => 'required|in:network,offline,file,server,stalled,noanswer', 'status' => 'nullable|integer|between:400,599',
             'at' => 'required|integer|between:1700000000000,9999999999999']); // milliseconds
         $title = ['network' => 'Upload stopped: the connection broke', 'offline' => 'Upload stopped: no internet',
-            'file' => 'Upload stopped: the file changed after it was picked', 'server' => 'Upload refused by the server'][$data['reason']]
+            'file' => 'Upload stopped: the file changed after it was picked', 'server' => 'Upload refused by the server',
+            'stalled' => 'Upload stopped: no progress (connection stuck)', 'noanswer' => 'No answer after the upload (check if it was saved)'][$data['reason']]
             .(isset($data['status']) ? " ({$data['status']})" : '');
         $at = Carbon::createFromTimestampMs($data['at'])->setTimezone(config('app.timezone'));
 

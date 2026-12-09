@@ -78,6 +78,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Settings > Problem log (Admin, `App\Support\ProblemLog`): app errors (every reported exception), refused forms, background job errors and
   uploads that broke on the way (reported by the browser, `upload-progress.js`, also later once the internet is back). One line per problem and person
   with a count, Solved (reopens when it happens again), 30 days. Never store form data, SQL values, query strings or tokens there.
+- Uploads (`upload-progress.js`): post pictures (inputs with `data-shrink`) go as JPG 90%, longest side 2160 px, when PNG or over 1.5 MB
+  (not see-through PNGs, not when JPG is bigger). No byte sent for 45 s = "Connection stopped" + Try again; no answer 2 min after the
+  last byte (video 5 min) = "No answer" + Reload (never sent again: it could save twice). Both go to the Problem log.
 
 - Packages (Admin > Packages, from the PDF): each client has one. Price only for Admin, roles with
   "See package prices" (Ops Manager by default) and the client's own Customer. Calendar page shows
