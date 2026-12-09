@@ -52,6 +52,7 @@ Route::get('gbp/media/{post}', [GbpPostController::class, 'media'])->middleware(
 // WhatsApp Cloud API webhook (Meta signs each POST with the app secret)
 Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook');
 Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1');
+Route::post('webhooks/website-lead', [LeadController::class, 'website'])->middleware('throttle:30,1')->name('webhooks.website-lead');
 Route::get('enquiry', [LeadController::class, 'form'])->name('enquiry.form');
 Route::post('enquiry', [LeadController::class, 'submit'])->middleware('throttle:5,1')->name('enquiry.submit');
 Route::get('enquiry/thanks', [LeadController::class, 'thanks'])->name('enquiry.thanks');
@@ -197,6 +198,8 @@ Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.'
     Route::get('leads/create', [CrmLeadController::class, 'create'])->name('leads.create');
     Route::post('leads', [CrmLeadController::class, 'store'])->name('leads.store');
     Route::get('leads/{lead}', [CrmLeadController::class, 'show'])->name('leads.show');
+    Route::get('leads/{lead}/edit', [CrmLeadController::class, 'edit'])->name('leads.edit');
+    Route::put('leads/{lead}', [CrmLeadController::class, 'update'])->name('leads.update');
     Route::post('leads/{lead}/stage', [CrmLeadController::class, 'stage'])->name('leads.stage');
     Route::post('leads/{lead}/notes', [CrmLeadController::class, 'note'])->name('leads.notes');
     Route::post('leads/{lead}/assign', [CrmLeadController::class, 'assign'])->name('leads.assign');

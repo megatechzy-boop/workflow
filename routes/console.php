@@ -6,6 +6,7 @@ use App\Models\Task;
 use App\Models\GoogleAccount;
 use App\Support\GbpPublisher;
 use App\Support\GbpReviews;
+use App\Support\LeadIntake;
 use App\Support\MetaInbox;
 use App\Support\MetaPublisher;
 use Illuminate\Support\Facades\Artisan;
@@ -47,6 +48,12 @@ Artisan::command('leads:followups', function () {
     $this->info(MetaInbox::remindFollowUps().' lead follow-up(s) due.');
 })->purpose('Remind about Meta lead follow-ups due today');
 Schedule::call(fn () => Artisan::call('leads:followups'))->name('leads-followups')->dailyAt('09:00');
+
+// 9 am: CRM (Mega Techzy's own leads): each person's follow-ups due today + missed; Admin hears the team's missed ones
+Artisan::command('crm:followups', function () {
+    $this->info(LeadIntake::remindFollowUps().' person(s) reminded.');
+})->purpose('Remind about CRM follow-ups due today or missed');
+Schedule::call(fn () => Artisan::call('crm:followups'))->name('crm-followups')->dailyAt('09:00');
 
 // Google reviews: new ones every 15 minutes (rules in GbpReviews), due auto replies every minute
 Artisan::command('gbp:reviews', function () {

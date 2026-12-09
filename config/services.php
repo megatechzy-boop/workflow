@@ -40,6 +40,11 @@ return [
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'), // any long random text, also typed in the Meta webhook settings
     ],
 
+    // www.megatechzy.com contact form => CRM lead (server to server); same long random text in both sites' .env
+    'website_lead' => [
+        'token' => env('WEBSITE_LEAD_TOKEN'),
+    ],
+
     // Google Business Profile (OAuth client of Cloud project megatechzy-workflow; secret only in the server .env)
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),

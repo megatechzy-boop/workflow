@@ -5,6 +5,7 @@
             <a href="{{ route('crm.leads.index') }}" class="text-gray-500 hover:text-brand-600" aria-label="Back to leads"><x-icon name="arrow-left" class="w-5 h-5" /></a>
             <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $lead->name }}</h2>
             <span class="text-xs font-medium px-2 py-0.5 rounded-full {{ App\Models\Lead::STAGE_BADGES[$lead->status] }}">{{ App\Models\Lead::STATUSES[$lead->status] }}</span>
+            <a href="{{ route('crm.leads.edit', $lead) }}" class="ms-auto px-4 min-h-[44px] rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 inline-flex items-center">Edit</a>
         </div>
     </x-slot>
 

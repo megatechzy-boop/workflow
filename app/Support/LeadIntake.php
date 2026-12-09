@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Lead;
+use App\Models\LeadFollowUp;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -74,6 +75,35 @@ class LeadIntake
             ->selectRaw('assigned_to, count(*) as n')->groupBy('assigned_to')->pluck('n', 'assigned_to');
 
         return $pool->sortBy(fn (User $u) => [$open[$u->id] ?? 0, $u->id])->first();
+    }
+
+    /**
+     * 9 am: each person with CRM follow-ups due today or missed (open leads only) gets one message with the counts;
+     * the Admin also hears how many follow-ups the team has missed. Returns how many people were told.
+     */
+    public static function remindFollowUps(): int
+    {
+        $due = LeadFollowUp::whereNull('done_at')->where('due_at', '<=', now()->endOfDay())
+            ->whereHas('lead', fn ($q) => $q->primary()->whereIn('status', Lead::OPEN))
+            ->with('assignee')->get(['id', 'assigned_to', 'due_at'])
+            ->filter(fn (LeadFollowUp $f) => $f->assignee?->is_active);
+        $told = 0;
+
+        foreach ($due->groupBy('assigned_to') as $rows) {
+            $missed = $rows->filter(fn ($f) => $f->due_at->lt(today()))->count();
+            $today = $rows->count() - $missed;
+            Notify::send([$rows->first()->assignee], 'Follow-ups today',
+                collect([$today ? "{$today} today" : null, $missed ? "{$missed} missed" : null])->filter()->implode(', '),
+                route('crm.follow-ups.index'));
+            $told++;
+        }
+
+        $teamMissed = $due->filter(fn ($f) => $f->due_at->lt(today()) && $f->assignee->role !== Role::Admin)->count();
+        if ($teamMissed) {
+            Notify::send(self::admins(), 'Team follow-ups missed', "{$teamMissed} follow-up(s) of the Sales team are overdue", route('crm.follow-ups.index'), mail: false);
+        }
+
+        return $told;
     }
 
     /** People a lead can be given to: active Sales Executives (and others with the CRM permission) + Admins */

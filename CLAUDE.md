@@ -53,6 +53,10 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
   makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
   The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).
+  Lead details can be edited (Edit on the lead page; a number that is another lead is refused; history says what changed).
+  www.megatechzy.com's `api/contact.php` (repo mt_website) also posts each valid enquiry to `/webhooks/website-lead`
+  (header `X-Lead-Token` = `WEBSITE_LEAD_TOKEN`; the website keeps it in `includes/workflow-config.php`, not in git); its mail goes on as before.
+  `crm:followups` at 09:00: each person's follow-ups due today + missed (open leads), Admin a bell for the team's missed ones.
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;
   the Tasks list tags rows that have files. The Designer / Editor of a row can always open its files.
 - Designers/Editors never see caption, hashtags or approver, and only see formats for their role.

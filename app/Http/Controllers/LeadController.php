@@ -8,6 +8,7 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Support\LeadIntake;
 use App\Support\Notify;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,6 +45,43 @@ class LeadController extends Controller
 
         // CRM: assigned (least-loaded Sales Executive, else Admin) and that person is told by LeadIntake; Admins get a bell only
         $lead = LeadIntake::capture($data, 'website');
+        $this->tellAdmins($lead);
+
+        return redirect()->route('enquiry.thanks');
+    }
+
+    /**
+     * www.megatechzy.com's contact form sends each valid enquiry here (server to server, after its own spam checks),
+     * signed with the shared WEBSITE_LEAD_TOKEN. Same intake as /enquiry: assigned + told, a repeat number is a duplicate.
+     */
+    public function website(Request $request): JsonResponse
+    {
+        $token = (string) config('services.website_lead.token');
+        abort_if($token === '' || ! hash_equals($token, (string) $request->header('X-Lead-Token')), 403);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 +()-]{7,}$/'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'company' => ['nullable', 'string', 'max:150'],
+            'service' => ['nullable', 'string', 'max:150'],
+            'message' => ['nullable', 'string', 'max:2000'],
+            'context' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        $lead = LeadIntake::capture([
+            'name' => $data['name'], 'phone' => $data['phone'], 'email' => $data['email'] ?? null,
+            'business' => $data['company'] ?? null, 'needs' => filled($data['service'] ?? null) ? [$data['service']] : null,
+            'goal' => $data['message'] ?? null, 'source_detail' => $data['context'] ?? 'www.megatechzy.com',
+        ], 'website');
+        $this->tellAdmins($lead);
+
+        return response()->json(['ok' => true, 'lead' => $lead->id, 'duplicate' => (bool) $lead->duplicate_of_id]);
+    }
+
+    /** A new (not repeat) website lead: Admins get a bell, the person it went to was told by LeadIntake */
+    private function tellAdmins(Lead $lead): void
+    {
         if (! $lead->duplicate_of_id) {
             Notify::send(
                 User::where('role', Role::Admin)->where('is_active', true)->whereKeyNot($lead->assigned_to)->get(),
@@ -51,8 +89,6 @@ class LeadController extends Controller
                 route('crm.leads.show', $lead), mail: false
             );
         }
-
-        return redirect()->route('enquiry.thanks');
     }
 
     public function thanks(): View

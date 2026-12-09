@@ -46,26 +46,15 @@ class CrmLeadController extends Controller
 
     public function create(Request $request): View
     {
-        return view('crm.leads.create', ['people' => $request->user()->isAdmin() ? LeadIntake::people() : collect()]);
+        return view('crm.leads.form', ['lead' => null, 'people' => $request->user()->isAdmin() ? LeadIntake::people() : collect()]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 +()-]{7,}$/'],
-            'alt_phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9 +()-]{7,}$/'],
-            'business' => ['nullable', 'string', 'max:150'],
-            'email' => ['nullable', 'email', 'max:150'],
-            'city' => ['nullable', 'string', 'max:100'],
-            'needs' => ['nullable', 'array'],
-            'needs.*' => [Rule::in(Lead::NEEDS)],
-            'expected_value' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
-            'source_detail' => ['nullable', 'string', 'max:150'],
-            'notes' => ['nullable', 'string', 'max:2000'],
+        $data = $request->validate($this->rules() + [
             'assigned_to' => [Rule::excludeIf(! $user->isAdmin()), 'nullable', Rule::in(LeadIntake::people()->pluck('id'))],
-        ], ['phone.regex' => 'Enter a valid phone / WhatsApp number.', 'alt_phone.regex' => 'Enter a valid phone number.']);
+        ], self::MESSAGES);
 
         // One lead per number: added by hand, a repeat is refused (website / Meta enquiries are kept as duplicates instead)
         if ($existing = LeadIntake::existing($data['phone'])) {
@@ -82,6 +71,36 @@ class CrmLeadController extends Controller
         $lead = LeadIntake::capture($data, 'manual', $user, $assignTo);
 
         return redirect()->route('crm.leads.show', $lead)->with('status', 'Lead added.');
+    }
+
+    public function edit(Request $request, Lead $lead): View
+    {
+        $this->authorizeLead($request, $lead);
+
+        return view('crm.leads.form', ['lead' => $lead, 'people' => collect()]);
+    }
+
+    /** Fix the details (name, number…); a number that is already another lead is refused */
+    public function update(Request $request, Lead $lead): RedirectResponse
+    {
+        $this->authorizeLead($request, $lead);
+        $data = $request->validate($this->rules($lead), self::MESSAGES) + ['needs' => null];
+
+        $existing = LeadIntake::existing($data['phone']);
+        if ($existing && $existing->id !== $lead->id) {
+            return back()->withInput()->withErrors(['phone' => 'This number is already another lead'
+                .($existing->assignee ? ' of '.$existing->assignee->name : '').'.']);
+        }
+
+        $lead->fill($data);
+        $changed = array_keys($lead->getDirty());
+        $lead->save();
+        if ($changed) {
+            $labels = ['alt_phone' => 'other phone', 'source_detail' => 'where from', 'expected_value' => 'expected value', 'business' => 'business'];
+            $lead->log('edited', 'Details changed: '.collect($changed)->map(fn ($f) => $labels[$f] ?? $f)->implode(', '), $request->user(), ['fields' => $changed]);
+        }
+
+        return redirect()->route('crm.leads.show', $lead)->with('status', $changed ? 'Lead saved.' : 'Nothing changed.');
     }
 
     public function show(Request $request, Lead $lead): View|RedirectResponse
@@ -205,6 +224,26 @@ class CrmLeadController extends Controller
             'Today' => $rows->filter(fn ($f) => $f->due_at->isSameDay($today)),
             'Upcoming' => $rows->filter(fn ($f) => $f->due_at->gt($today->copy()->endOfDay())),
         ]]);
+    }
+
+    private const MESSAGES = ['phone.regex' => 'Enter a valid phone / WhatsApp number.', 'alt_phone.regex' => 'Enter a valid phone number.'];
+
+    /** Lead details (add + edit); a website lead may keep its own "needs" (the website's service names) */
+    private function rules(?Lead $lead = null): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9 +()-]{7,}$/'],
+            'alt_phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9 +()-]{7,}$/'],
+            'business' => ['nullable', 'string', 'max:150'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'needs' => ['nullable', 'array'],
+            'needs.*' => [Rule::in(array_merge(Lead::NEEDS, $lead?->needs ?? []))],
+            'expected_value' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'source_detail' => ['nullable', 'string', 'max:150'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ];
     }
 
     private function authorizeLead(Request $request, Lead $lead): void

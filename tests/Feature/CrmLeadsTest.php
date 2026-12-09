@@ -183,6 +183,66 @@ class CrmLeadsTest extends TestCase
         $this->assertSame('Asha', $first->fresh()->client->name);
     }
 
+    public function test_website_contact_form_sends_leads_with_the_shared_token(): void
+    {
+        $form = ['name' => 'Asha', 'phone' => '+91 98765 43210', 'email' => 'asha@example.com', 'company' => 'Asha Dental',
+            'service' => 'Local SEO', 'message' => 'Need more patients', 'context' => 'Contact page'];
+
+        $this->postJson(route('webhooks.website-lead'), $form)->assertForbidden(); // no token set on the server: closed
+        config(['services.website_lead.token' => 'shared-secret-123']);
+        $this->postJson(route('webhooks.website-lead'), $form, ['X-Lead-Token' => 'wrong'])->assertForbidden();
+        $this->postJson(route('webhooks.website-lead'), ['name' => 'x'], ['X-Lead-Token' => 'shared-secret-123'])->assertUnprocessable();
+        $this->assertSame(0, Lead::count());
+
+        $this->postJson(route('webhooks.website-lead'), $form, ['X-Lead-Token' => 'shared-secret-123'])->assertOk()->assertJson(['ok' => true, 'duplicate' => false]);
+        $lead = Lead::sole();
+        $this->assertSame(['website', 'Asha Dental', ['Local SEO'], 'Need more patients', 'Contact page', $this->sam->id],
+            [$lead->channel, $lead->business, $lead->needs, $lead->goal, $lead->source_detail, $lead->assigned_to]);
+        $this->assertSame(1, $this->sam->notifications()->count());
+        $this->assertSame(1, $this->admin->notifications()->count()); // bell
+
+        $this->postJson(route('webhooks.website-lead'), $form, ['X-Lead-Token' => 'shared-secret-123'])->assertJson(['duplicate' => true]);
+        $this->assertSame(2, Lead::count());
+    }
+
+    public function test_edit_lead_details(): void
+    {
+        $lead = Lead::create(['name' => 'Asha', 'phone' => '9000000001', 'channel' => 'website', 'assigned_to' => $this->sam->id, 'needs' => ['Local SEO']]);
+        $this->lead($this->tara, '9000000002', 'Tara lead');
+
+        $this->actingAs($this->tara)->get(route('crm.leads.edit', $lead))->assertForbidden();
+        $this->actingAs($this->tara)->put(route('crm.leads.update', $lead), ['name' => 'X', 'phone' => '9000000001'])->assertForbidden();
+
+        $this->actingAs($this->sam)->get(route('crm.leads.edit', $lead))->assertOk()->assertSee('Edit lead')->assertSee('Local SEO');
+        $this->put(route('crm.leads.update', $lead), ['name' => 'Asha', 'phone' => '+91 90000 00002'])->assertSessionHasErrors('phone');
+        $this->assertSame('9000000001', $lead->fresh()->phone);
+
+        $this->put(route('crm.leads.update', $lead), ['name' => 'Asha Mehta', 'phone' => '9000000003', 'city' => 'Pune', 'needs' => ['Local SEO', 'SEO']])
+            ->assertRedirect(route('crm.leads.show', $lead));
+        $lead->refresh();
+        $this->assertSame(['Asha Mehta', '9000000003', 'Pune', ['Local SEO', 'SEO']], [$lead->name, $lead->phone_key, $lead->city, $lead->needs]);
+        $this->assertStringContainsString('name, phone', $lead->activities()->where('type', 'edited')->sole()->body);
+        $this->assertNull(Lead::where('phone_key', '9000000001')->first()); // old number is free again
+    }
+
+    public function test_nine_am_follow_up_reminder(): void
+    {
+        $this->travelTo('2026-12-10 09:00');
+        $asha = $this->lead($this->sam, '9000000001', 'Asha');
+        $won = $this->lead($this->sam, '9000000002', 'Won', 'won');
+        $tara = $this->lead($this->tara, '9000000003', 'Tara lead');
+        LeadFollowUp::create(['lead_id' => $asha->id, 'assigned_to' => $this->sam->id, 'due_at' => '2026-12-10 11:00']);
+        LeadFollowUp::create(['lead_id' => $asha->id, 'assigned_to' => $this->sam->id, 'due_at' => '2026-12-08 11:00']);
+        LeadFollowUp::create(['lead_id' => $won->id, 'assigned_to' => $this->sam->id, 'due_at' => '2026-12-10 11:00']); // closed lead
+        LeadFollowUp::create(['lead_id' => $tara->id, 'assigned_to' => $this->tara->id, 'due_at' => '2026-12-12 11:00']); // later
+        LeadFollowUp::create(['lead_id' => $tara->id, 'assigned_to' => $this->tara->id, 'due_at' => '2026-12-09 11:00', 'done_at' => now()]);
+
+        $this->artisan('crm:followups')->expectsOutput('1 person(s) reminded.')->assertSuccessful();
+        $this->assertSame('1 today, 1 missed', $this->sam->notifications()->sole()->data['message']);
+        $this->assertSame(0, $this->tara->notifications()->count());
+        $this->assertSame('Team follow-ups missed', $this->admin->notifications()->sole()->data['title']);
+    }
+
     public function test_menu_badges(): void
     {
         $this->lead($this->sam, '9000000001');
