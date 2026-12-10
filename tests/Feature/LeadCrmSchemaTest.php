@@ -19,7 +19,7 @@ class LeadCrmSchemaTest extends TestCase
 
     private function enquiry(string $phone, string $name = 'Asha'): array
     {
-        return ['name' => $name, 'phone' => $phone, 'needs' => ['SEO'], 'goal' => 'More calls'];
+        return ['name' => $name, 'phone' => $phone, 'needs' => ['SEO'], 'goal' => 'More calls', 'consent' => '1'];
     }
 
     public function test_same_number_from_the_website_form_is_saved_as_a_duplicate(): void

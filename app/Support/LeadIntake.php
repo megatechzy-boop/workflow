@@ -113,6 +113,26 @@ class LeadIntake
             ->filter(fn (User $u) => $u->hasPermission(Permission::CrmAccess))->values();
     }
 
+    /**
+     * DPDP (website privacy policy): a lead is deleted 2 years (Lead::KEEP_YEARS) after the person last enquired,
+     * i.e. the first lead and all its repeats are older than that. Leads made client or Won are kept.
+     * History and follow-ups go with the lead (cascade). Returns how many leads were deleted.
+     */
+    public static function deleteOld(): int
+    {
+        $cutoff = now()->subYears(Lead::KEEP_YEARS);
+        $recentRepeats = Lead::whereNotNull('duplicate_of_id')->where('created_at', '>=', $cutoff)->select('duplicate_of_id');
+        $ids = Lead::whereNull('duplicate_of_id')->whereNull('client_id')->where('status', '!=', 'won')
+            ->where('created_at', '<', $cutoff)->whereNotIn('id', $recentRepeats)->pluck('id');
+
+        $deleted = 0;
+        foreach ($ids->chunk(200) as $chunk) {
+            $deleted += DB::transaction(fn () => Lead::whereIn('duplicate_of_id', $chunk)->delete() + Lead::whereIn('id', $chunk)->delete());
+        }
+
+        return $deleted;
+    }
+
     private static function admins(): Collection
     {
         return User::where('role', Role::Admin)->where('is_active', true)->orderBy('id')->get();

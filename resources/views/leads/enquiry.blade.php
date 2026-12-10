@@ -72,6 +72,23 @@
             <textarea id="notes" name="notes" rows="2" class="mt-1 block w-full border-gray-300 rounded-xl shadow-sm">{{ old('notes') }}</textarea>
         </div>
 
+        {{-- DPDP consent: required, the version is saved in the lead's history --}}
+        <div>
+            <label class="flex items-start gap-3 text-sm text-gray-700">
+                <input type="checkbox" name="consent" value="1" required @checked(old('consent')) class="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-brand-600">
+                <span>I agree that Mega Techzy may use these details to reply to my enquiry and contact me about it by phone, WhatsApp or email, as explained in the
+                    <a href="{{ App\Models\Lead::PRIVACY_URL }}" target="_blank" rel="noopener" class="text-brand-700 underline">Privacy Policy</a>.</span>
+            </label>
+            <x-input-error :messages="$errors->get('consent')" class="mt-2" />
+        </div>
+
+        {{-- Cloudflare Turnstile: only with both keys in .env; invisible unless Cloudflare wants a check --}}
+        @if (config('services.turnstile.site_key') && config('services.turnstile.secret_key'))
+            <div class="cf-turnstile" data-sitekey="{{ config('services.turnstile.site_key') }}" data-appearance="interaction-only" data-size="flexible"></div>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+        @endif
+        <x-input-error :messages="$errors->get('turnstile')" class="mt-2" />
+
         <button class="w-full py-3 rounded-xl bg-brand-600 text-white font-semibold">Send enquiry</button>
     </form>
 </x-public-layout>

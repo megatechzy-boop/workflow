@@ -27,10 +27,12 @@ class LeadOnboardingTest extends TestCase
         $sales = User::factory()->create(['role' => Role::SalesExecutive]);
         $manager = User::factory()->create(['role' => Role::Manager]);
 
-        $this->get(route('enquiry.form'))->assertOk()->assertSee('What do you need help with?');
-        $this->post(route('enquiry.submit'), $this->enquiry())->assertRedirect(route('enquiry.thanks'));
+        $this->get(route('enquiry.form'))->assertOk()->assertSee('What do you need help with?')->assertSee('Privacy Policy')
+            ->assertDontSee('cf-turnstile'); // no Turnstile keys = no widget
+        $this->post(route('enquiry.submit'), $this->enquiry(['consent' => '1']))->assertRedirect(route('enquiry.thanks'));
 
         $lead = Lead::sole();
+        $this->assertTrue($lead->activities()->where('type', 'consent')->where('body', 'like', '%'.Lead::PRIVACY_VERSION.'%')->exists());
         $this->assertSame(['new', 'website', $sales->id], [$lead->status, $lead->channel, $lead->assigned_to]);
         $this->assertSame('919876543210', $lead->phoneDigits());
         $this->assertSame(1, $sales->notifications()->count());
@@ -40,7 +42,8 @@ class LeadOnboardingTest extends TestCase
 
     public function test_enquiry_needs_phone_and_ignores_bots(): void
     {
-        $this->post(route('enquiry.submit'), $this->enquiry(['phone' => 'abc']))->assertSessionHasErrors('phone');
+        $this->post(route('enquiry.submit'), $this->enquiry(['phone' => 'abc', 'consent' => '1']))->assertSessionHasErrors('phone');
+        $this->post(route('enquiry.submit'), $this->enquiry())->assertSessionHasErrors('consent'); // DPDP: no tick, no lead
         $this->post(route('enquiry.submit'), $this->enquiry(['website' => 'http://spam']))->assertRedirect(route('enquiry.thanks'));
         $this->assertSame(0, Lead::count());
     }

@@ -38,6 +38,14 @@ class Lead extends Model
     /** Quick notes on the lead page */
     public const QUICK_NOTES = ['Called, no answer', 'Called, will call back', 'Interested, sending details', 'Price sent', 'Not interested'];
 
+    /** The privacy notice a person agrees to on /enquiry (DPDP); its version is saved in the lead's history */
+    public const PRIVACY_URL = 'https://www.megatechzy.com/privacy-policy';
+
+    public const PRIVACY_VERSION = '2026-12-10';
+
+    /** DPDP: leads are deleted this many years after the person last enquired, unless they became a client */
+    public const KEEP_YEARS = 2;
+
     protected $fillable = ['name', 'business', 'phone', 'alt_phone', 'email', 'city', 'needs', 'goal', 'budget', 'timeline', 'source', 'notes',
         'channel', 'source_detail', 'status', 'expected_value', 'lost_reason', 'remarks', 'client_id', 'assigned_to', 'created_by',
         'next_follow_up_at', 'last_activity_at', 'won_at', 'lost_at', 'meta_lead_id', 'whatsapp_chat_id'];

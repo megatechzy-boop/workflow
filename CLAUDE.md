@@ -57,6 +57,10 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   www.megatechzy.com's `api/contact.php` (repo mt_website) also posts each valid enquiry to `/webhooks/website-lead`
   (header `X-Lead-Token` = `WEBSITE_LEAD_TOKEN`; the website keeps it in `includes/workflow-config.php`, not in git); its mail goes on as before.
   `crm:followups` at 09:00: each person's follow-ups due today + missed (open leads), Admin a bell for the team's missed ones.
+  DPDP (website privacy policy, `Lead::PRIVACY_URL` / `PRIVACY_VERSION`): `/enquiry` needs the consent tick (saved in the lead's history);
+  Cloudflare Turnstile there when `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` are set (Cloudflare down = the enquiry still goes in).
+  `crm:delete-old` at 03:30 deletes a lead 2 years after the last enquiry of its number (with its repeats, history, follow-ups),
+  never one made client or Won.
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;
   the Tasks list tags rows that have files. The Designer / Editor of a row can always open its files.
 - Designers/Editors never see caption, hashtags or approver, and only see formats for their role.

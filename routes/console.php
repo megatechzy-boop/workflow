@@ -55,6 +55,12 @@ Artisan::command('crm:followups', function () {
 })->purpose('Remind about CRM follow-ups due today or missed');
 Schedule::call(fn () => Artisan::call('crm:followups'))->name('crm-followups')->dailyAt('09:00');
 
+// DPDP: leads older than 2 years (last enquiry) are deleted, unless they became a client (see LeadIntake::deleteOld)
+Artisan::command('crm:delete-old', function () {
+    $this->info(LeadIntake::deleteOld().' old lead(s) deleted.');
+})->purpose('Delete CRM leads 2 years after the last enquiry (not clients)');
+Schedule::call(fn () => Artisan::call('crm:delete-old'))->name('crm-delete-old')->dailyAt('03:30');
+
 // Google reviews: new ones every 15 minutes (rules in GbpReviews), due auto replies every minute
 Artisan::command('gbp:reviews', function () {
     if (! GoogleAccount::current()) {

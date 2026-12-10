@@ -8,6 +8,7 @@ use App\Models\LeadFollowUp;
 use App\Models\User;
 use App\Support\LeadIntake;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** CRM steps 3 + 4: lead intake (assignment, duplicates) and the My Leads / lead / Follow-ups pages */
@@ -241,6 +242,53 @@ class CrmLeadsTest extends TestCase
         $this->assertSame('1 today, 1 missed', $this->sam->notifications()->sole()->data['message']);
         $this->assertSame(0, $this->tara->notifications()->count());
         $this->assertSame('Team follow-ups missed', $this->admin->notifications()->sole()->data['title']);
+    }
+
+    public function test_enquiry_turnstile_when_keys_are_set(): void
+    {
+        config(['services.turnstile.site_key' => 'site-key', 'services.turnstile.secret_key' => 'secret']);
+        $form = ['name' => 'Asha', 'phone' => '9876543210', 'needs' => ['SEO'], 'goal' => 'More leads', 'consent' => '1', 'cf-turnstile-response' => 'token'];
+        $this->get(route('enquiry.form'))->assertOk()->assertSee('data-sitekey="site-key"', false);
+
+        $answer = Http::response(['success' => false]);
+        Http::fake(['challenges.cloudflare.com/*' => function () use (&$answer) {
+            return $answer;
+        }]);
+        $this->from(route('enquiry.form'))->post(route('enquiry.submit'), $form)->assertSessionHasErrors('turnstile');
+        $this->assertSame(0, Lead::count());
+
+        $answer = Http::response(['success' => true]);
+        $this->post(route('enquiry.submit'), $form)->assertRedirect(route('enquiry.thanks'));
+        $this->assertSame(1, Lead::count());
+        Http::assertSent(fn ($request) => $request['secret'] === 'secret' && $request['response'] === 'token');
+
+        // Cloudflare down: the enquiry still goes through
+        $answer = Http::response('oops', 500);
+        $this->post(route('enquiry.submit'), ['phone' => '9123456780'] + $form)->assertRedirect(route('enquiry.thanks'));
+        $this->assertSame(2, Lead::count());
+    }
+
+    public function test_leads_are_deleted_two_years_after_the_last_enquiry(): void
+    {
+        $this->travelTo(now()->subYears(2)->subMonth());
+        $old = $this->lead($this->sam, '9000000001', 'Old');
+        LeadFollowUp::create(['lead_id' => $old->id, 'type' => 'call', 'due_at' => now()->addDay(), 'assigned_to' => $this->sam->id]);
+        $old->log('note', 'Called, will think');
+        $oldRepeated = $this->lead($this->sam, '9000000002', 'Old but enquired again');
+        $client = $this->lead($this->sam, '9000000003', 'Became a client', 'won');
+        $lost = $this->lead($this->sam, '9000000004', 'Old lost', 'lost');
+        $oldRepeat = $this->lead($this->sam, '9000000001', 'Old repeat');
+        $this->travelBack();
+        $newRepeat = $this->lead($this->sam, '9000000002', 'Repeat this year');
+        $fresh = $this->lead($this->sam, '9000000005', 'Fresh');
+
+        $this->assertSame(3, LeadIntake::deleteOld()); // Old + its repeat + Old lost
+        $this->assertSame([$oldRepeated->id, $client->id, $newRepeat->id, $fresh->id], Lead::orderBy('id')->pluck('id')->all());
+        $this->assertSame(0, LeadFollowUp::where('lead_id', $old->id)->count());
+        $this->assertSame(0, \App\Models\LeadActivity::where('lead_id', $old->id)->count());
+        $this->artisan('crm:delete-old')->expectsOutput('0 old lead(s) deleted.')->assertExitCode(0);
+        $this->assertNull(Lead::find($oldRepeat->id));
+        $this->assertNull(Lead::find($lost->id));
     }
 
     public function test_menu_badges(): void

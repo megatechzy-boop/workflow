@@ -45,6 +45,12 @@ return [
         'token' => env('WEBSITE_LEAD_TOKEN'),
     ],
 
+    // Cloudflare Turnstile on the public /enquiry form (both keys set = on; empty = off)
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
     // Google Business Profile (OAuth client of Cloud project megatechzy-workflow; secret only in the server .env)
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),

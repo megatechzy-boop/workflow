@@ -11,6 +11,8 @@ use App\Support\Notify;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -41,10 +43,20 @@ class LeadController extends Controller
             'timeline' => ['nullable', Rule::in(Lead::TIMELINES)],
             'source' => ['nullable', 'string', 'max:150'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ], ['phone.regex' => 'Enter a valid phone / WhatsApp number.', 'needs.required' => 'Pick at least one option.']);
+            'consent' => ['accepted'],
+        ], [
+            'phone.regex' => 'Enter a valid phone / WhatsApp number.', 'needs.required' => 'Pick at least one option.',
+            'consent.accepted' => 'Please tick the box to agree to the Privacy Policy.',
+        ]);
+        unset($data['consent']);
+
+        if (! $this->turnstilePassed($request)) {
+            return back()->withInput()->withErrors(['turnstile' => 'Please complete the security check and send again.']);
+        }
 
         // CRM: assigned (least-loaded Sales Executive, else Admin) and that person is told by LeadIntake; Admins get a bell only
         $lead = LeadIntake::capture($data, 'website');
+        $lead->log('consent', 'Agreed to the privacy policy ('.Lead::PRIVACY_VERSION.') on the enquiry form');
         $this->tellAdmins($lead);
 
         return redirect()->route('enquiry.thanks');
@@ -77,6 +89,34 @@ class LeadController extends Controller
         $this->tellAdmins($lead);
 
         return response()->json(['ok' => true, 'lead' => $lead->id, 'duplicate' => (bool) $lead->duplicate_of_id]);
+    }
+
+    /**
+     * Cloudflare Turnstile, only when both keys are set (services.turnstile). Cloudflare saying no = false;
+     * Cloudflare not reachable = true (the enquiry is not lost; honeypot + throttle still apply).
+     */
+    private function turnstilePassed(Request $request): bool
+    {
+        $secret = (string) config('services.turnstile.secret_key');
+        if ($secret === '' || (string) config('services.turnstile.site_key') === '') {
+            return true;
+        }
+        try {
+            $answer = Http::asForm()->timeout(8)->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                'secret' => $secret, 'response' => (string) $request->input('cf-turnstile-response'), 'remoteip' => $request->ip(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Turnstile check could not run: '.$e->getMessage());
+
+            return true;
+        }
+        if (! $answer->successful() || ! is_array($answer->json())) {
+            Log::warning('Turnstile check could not run: HTTP '.$answer->status());
+
+            return true;
+        }
+
+        return (bool) $answer->json('success');
     }
 
     /** A new (not repeat) website lead: Admins get a bell, the person it went to was told by LeadIntake */
