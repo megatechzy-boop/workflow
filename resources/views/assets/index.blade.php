@@ -46,7 +46,12 @@
                 </div>
                 <x-primary-button>Upload</x-primary-button>
                 <p class="text-xs text-gray-500 w-full">For a specific post, upload from the "Files" column of that calendar row.
-                    Files are deleted {{ \App\Models\Asset::KEEP_DAYS }} days after upload (you are told {{ \App\Models\Asset::NOTICE_DAYS }} days before){{ auth()->user()->role !== \App\Enums\Role::Client ? '; pin the ones to keep for good, like the logo or brand kit' : '' }}.</p>
+                    @if (auth()->user()->role === \App\Enums\Role::Client)
+                        Your uploads are deleted {{ \App\Models\Asset::KEEP_DAYS }} days after upload (you are told {{ \App\Models\Asset::NOTICE_DAYS }} days before): download what you need.
+                    @else
+                        Customer uploads are deleted {{ \App\Models\Asset::KEEP_DAYS }} days after upload (the Customer and team are told {{ \App\Models\Asset::NOTICE_DAYS }} days before); pin the ones to keep. Team uploads are kept.
+                    @endif
+                </p>
             </form>
 
             @if (request('item'))

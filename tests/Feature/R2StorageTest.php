@@ -44,7 +44,9 @@ class R2StorageTest extends TestCase
     private function asset(string $name, array $extra = []): Asset
     {
         Storage::disk('local')->put("assets/{$this->client->id}/$name", 'bytes-of-'.$name);
-        $asset = Asset::create(['client_id' => $this->client->id, 'uploaded_by' => $this->smm->id, 'path' => "assets/{$this->client->id}/$name",
+        $by = $extra['uploaded_by'] ?? $this->customer->id;
+        unset($extra['uploaded_by']);
+        $asset = Asset::create(['client_id' => $this->client->id, 'uploaded_by' => $by, 'path' => "assets/{$this->client->id}/$name",
             'original_name' => $name, 'mime' => str_ends_with($name, '.mp4') ? 'video/mp4' : 'image/jpeg', 'size' => 100]);
         $asset->forceFill(['created_at' => now()->subHour()] + $extra)->save();
 
@@ -76,6 +78,24 @@ class R2StorageTest extends TestCase
         $this->actingAs($this->smm)->get(route('assets.index', ['client' => $this->client->id]))
             ->assertSee('Deletes on '.$asset->delete_after->format('d M Y'))->assertSee('Pin');
         $this->actingAs($this->customer)->get(route('assets.index'))->assertSee('Deletes on')->assertDontSee('assets/'.$asset->id.'/pin');
+    }
+
+    public function test_team_uploads_stay_on_the_server_and_are_never_deleted(): void
+    {
+        Notification::fake();
+        $logo = $this->asset('logo.png', ['uploaded_by' => $this->smm->id]);
+        $this->assertNull($logo->delete_after);
+
+        StorageRules::offload(0);
+        $this->travel(90)->days();
+        StorageRules::cleanup();
+
+        $this->assertSame('local', $logo->fresh()->disk);
+        Storage::disk('local')->assertExists($logo->path);
+        Notification::assertNothingSent();
+        $this->actingAs($this->smm)->get(route('assets.index', ['client' => $this->client->id]))->assertDontSee('Deletes on')
+            ->assertDontSee(route('assets.pin', $logo));
+        $this->post(route('assets.pin', $logo))->assertForbidden(); // nothing to pin: it is kept anyway
     }
 
     public function test_team_pins_a_file_customer_cannot(): void

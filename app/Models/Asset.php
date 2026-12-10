@@ -12,7 +12,8 @@ class Asset extends Model
 {
     protected $fillable = ['client_id', 'calendar_item_id', 'uploaded_by', 'path', 'original_name', 'mime', 'size'];
 
-    /** A brand file that is not pinned is deleted this many days after upload (its people are told 15 days before) */
+    /** A Customer's upload that is not pinned is deleted this many days after upload (its people are told 15 days before).
+     *  Team uploads (logo, brand kit, library) stay on this server and are never deleted. */
     public const KEEP_DAYS = 60;
 
     public const NOTICE_DAYS = 15;
@@ -24,10 +25,16 @@ class Asset extends Model
         return ['pinned' => 'boolean', 'delete_after' => 'datetime', 'delete_notice_at' => 'datetime'];
     }
 
-    /** Pin: Admin or a team member of the brand, not the Customer */
+    /** Uploaded by a Customer: goes to R2 and is deleted after 60 days unless pinned */
+    public function fromCustomer(): bool
+    {
+        return $this->uploader?->role === Role::Client;
+    }
+
+    /** Pin a Customer's upload: Admin or a team member of the brand, not the Customer */
     public function canPin(User $user): bool
     {
-        return $user->role !== Role::Client && self::canAccessBrand($user, $this->client_id);
+        return $this->fromCustomer() && $user->role !== Role::Client && self::canAccessBrand($user, $this->client_id);
     }
 
     /** Customers: own brand only; team: all brands */
@@ -81,7 +88,7 @@ class Asset extends Model
     protected static function booted(): void
     {
         static::creating(function (Asset $a) {
-            if (! $a->pinned && ! $a->delete_after) {
+            if (! $a->pinned && ! $a->delete_after && $a->fromCustomer()) {
                 $a->delete_after = now()->addDays(self::KEEP_DAYS);
             }
         });

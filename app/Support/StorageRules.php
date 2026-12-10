@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Keeps the server disk and R2's free 10 GB in check (decided with the owner):
- * - Brand files: not pinned = on R2 and deleted 60 days after upload (the Customer + team told 15 days before);
- *   pinned (logo, brand kit) = on this server, kept for good.
+ * - Customer uploads: not pinned = on R2 and deleted 60 days after upload (the Customer + team told 15 days before);
+ *   pinned = on this server, kept. Team uploads (logo, brand kit, library) = on this server, never deleted.
  * - Posts: old versions' files (V1, V2 ...) go 7 days after the post is Published; the final files move to R2 and stay.
  * - R2 over 8.5 GB: Admins are told (nothing is deleted for that).
  */
@@ -40,15 +40,18 @@ class StorageRules
         $up = $down = $failed = 0;
         $timeLeft = fn () => microtime(true) < $until;
 
-        // Pinned brand files on R2 come back to this server
-        foreach (Asset::where('pinned', true)->where('disk', FileStore::R2)->lazyById(50) as $asset) {
+        $fromCustomer = fn ($q) => $q->where('role', Role::Client->value);
+        // Pinned files and team uploads on R2 come back to this server
+        $back = Asset::where('disk', FileStore::R2)->where(fn ($q) => $q->where('pinned', true)->orWhereDoesntHave('uploader', $fromCustomer));
+        foreach ($back->lazyById(50) as $asset) {
             if (! $timeLeft()) {
                 break;
             }
             FileStore::move($asset, 'local') ? $down++ : $failed++;
         }
-        // Brand files not pinned: to R2 (a few minutes after upload)
-        foreach (Asset::where('pinned', false)->where('disk', 'local')->where('created_at', '<', now()->subMinutes(10))->lazyById(50) as $asset) {
+        // Customer uploads not pinned: to R2 (a few minutes after upload)
+        $toR2 = Asset::where('pinned', false)->where('disk', 'local')->whereHas('uploader', $fromCustomer)->where('created_at', '<', now()->subMinutes(10));
+        foreach ($toR2->lazyById(50) as $asset) {
             if (! $timeLeft()) {
                 break;
             }
@@ -103,7 +106,7 @@ class StorageRules
             $people = User::where('role', Role::Client)->where('client_id', $clientId)->where('is_active', true)->get()
                 ->merge(Notify::brandManagers($clientId));
             Notify::send($people, 'Files will be deleted soon',
-                "$count file(s) of {$client->name} in Brand files will be deleted from $date (60 days after upload). Download the ones you need. The team can pin files to keep them.",
+                "$count file(s) the Customer uploaded to {$client->name}'s Brand files will be deleted from $date (60 days after upload). Download the ones you need. The team can pin files to keep them.",
                 route('assets.index', ['client' => $clientId]));
             Asset::whereKey($files->modelKeys())->update(['delete_notice_at' => now()]);
         }
