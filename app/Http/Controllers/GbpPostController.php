@@ -79,7 +79,7 @@ class GbpPostController extends Controller
 
         // a copy: the GBP post keeps its image even if the calendar post is replaced later
         $path = 'gbp-posts/'.Str::random(40).'.'.(pathinfo($image->path, PATHINFO_EXTENSION) ?: 'jpg');
-        Storage::disk('local')->copy($image->path, $path);
+        \App\Support\FileStore::copyToLocal($image->disk, $image->path, $path);
         $post = GbpPost::create([
             'client_id' => $client->id, 'location_id' => $client->gbpLocation->id, 'content_id' => $content->id, 'post_type' => 'update',
             'caption' => $data['gbp_caption'], 'image_path' => $path, 'cta_type' => $data['cta_type'] ?? null,

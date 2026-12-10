@@ -94,6 +94,24 @@ Artisan::command('billing:reminders', function () {
 })->purpose('Remind Customers about unpaid bills');
 Schedule::call(fn () => Artisan::call('billing:reminders'))->name('billing-reminders')->dailyAt('10:00');
 
+// Cloudflare R2 (App\Support\StorageRules): brand files not pinned + published posts' final files move there from this server;
+// pinned files come back. Every minute, at most ~45 s of moving per run; --seconds=0 for the first big move.
+Artisan::command('storage:offload {--seconds=45}', function () {
+    if (! App\Support\FileStore::r2Ready()) {
+        return $this->info('R2 keys are not in the .env: nothing moved.');
+    }
+    [$up, $down, $failed] = App\Support\StorageRules::offload((int) $this->option('seconds'));
+    $this->info("$up file(s) moved to R2, $down back to this server, $failed failed.");
+})->purpose('Move brand files and published posts\' files to Cloudflare R2');
+
+// Brand files not pinned: deleted 60 days after upload (told 15 days before); posts' old versions 7 days after Published; R2 alert
+Artisan::command('storage:cleanup', function () {
+    foreach (App\Support\StorageRules::cleanup() as $what => $n) {
+        $this->line(str_replace('_', ' ', $what).': '.(is_bool($n) ? ($n ? 'yes' : 'no') : $n));
+    }
+})->purpose('Delete old brand files and old post versions, warn when R2 is nearly full');
+Schedule::call(fn () => Artisan::call('storage:cleanup'))->name('storage-cleanup')->dailyAt('03:45');
+
 // Settings > Problem log keeps 30 days
 Schedule::call(fn () => App\Support\ProblemLog::prune())->name('problems-prune')->dailyAt('03:30');
 
@@ -176,3 +194,6 @@ Artisan::command('crm:duplicates-report', function () {
     $this->table(['Number', 'Will be', 'Lead', 'Date', 'Name', 'Business', 'Status', 'As typed', 'Check'], $rows);
     $this->line('A duplicate is never deleted: it gets duplicate_of_id = the kept lead, phone_key stays empty, and its details are copied to the kept lead\'s history.');
 })->purpose('Read-only: leads that share a phone number (what CRM step 2 will mark as duplicates)');
+
+// Last in the file: callbacks run one after another, so the slow file moving never holds up the jobs above
+Schedule::call(fn () => Artisan::call('storage:offload'))->name('storage-offload')->everyMinute()->withoutOverlapping(30);

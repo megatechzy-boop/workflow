@@ -45,7 +45,8 @@
                     <x-input-error :messages="$errors->get('files.*')" class="mt-1" />
                 </div>
                 <x-primary-button>Upload</x-primary-button>
-                <p class="text-xs text-gray-500 w-full">For a specific post, upload from the "Files" column of that calendar row.</p>
+                <p class="text-xs text-gray-500 w-full">For a specific post, upload from the "Files" column of that calendar row.
+                    Files are deleted {{ \App\Models\Asset::KEEP_DAYS }} days after upload (you are told {{ \App\Models\Asset::NOTICE_DAYS }} days before){{ auth()->user()->role !== \App\Enums\Role::Client ? '; pin the ones to keep for good, like the logo or brand kit' : '' }}.</p>
             </form>
 
             @if (request('item'))
@@ -85,12 +86,25 @@
                                 </form>
                             @endif
                             <div class="text-gray-500">{{ $asset->sizeLabel() }} · {{ $asset->uploader->name }} · {{ $asset->created_at->format('d M') }}</div>
+                            @if ($asset->pinned)
+                                <div class="text-brand-700 inline-flex items-center gap-1"><x-icon name="pin" class="w-3.5 h-3.5" /> Pinned · kept</div>
+                            @elseif ($asset->delete_after)
+                                <div class="{{ $asset->delete_after->lte(now()->addDays(\App\Models\Asset::NOTICE_DAYS)) ? 'text-red-600' : 'text-gray-500' }}">Deletes on {{ $asset->delete_after->format('d M Y') }}</div>
+                            @endif
                             @if ($asset->item)
                                 <div class="text-purple-700">Post: {{ $asset->item->post_date?->format('d M') ?? 'no date' }}</div>
                             @endif
                         </div>
-                        <div class="px-2 pb-2 flex items-center gap-3 text-xs">
+                        <div class="px-2 pb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <a href="{{ route('assets.download', $asset) }}" class="text-brand-600 hover:underline inline-flex items-center gap-1"><x-icon name="download" class="w-4 h-4" /> Download</a>
+                            @if ($asset->canPin(auth()->user()))
+                                <form method="POST" action="{{ route('assets.pin', $asset) }}">
+                                    @csrf
+                                    <button class="text-brand-600 hover:underline inline-flex items-center gap-1" title="{{ $asset->pinned ? 'Unpin: the file is deleted 60 days from today' : 'Pin: keep this file for good (logo, brand kit)' }}">
+                                        <x-icon name="pin" class="w-4 h-4" /> {{ $asset->pinned ? 'Unpin' : 'Pin' }}
+                                    </button>
+                                </form>
+                            @endif
                             @if ($asset->uploaded_by === auth()->id() || auth()->user()->isAdmin())
                                 <form method="POST" action="{{ route('assets.destroy', $asset) }}" data-confirm="Delete this file?">
                                     @csrf @method('DELETE')

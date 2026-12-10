@@ -113,7 +113,7 @@ class MetaPublisher
                     $try = $post->container_tries + 1;
                     try {
                         $containerId = $upload
-                            ? MetaGraph::uploadInstagramReel($page, Storage::disk('local')->path($video->path), $caption, $coverUrl)
+                            ? MetaGraph::uploadInstagramReel($page, FileStore::localPath($video->disk, $video->path), $caption, $coverUrl)
                             : MetaGraph::createInstagramContainer($page, $format, $urls, $caption, $coverUrl);
                     } catch (Throwable $e) {
                         // a reel Instagram did not take (e.g. the upload's "Request processing failed"): next try in a few minutes

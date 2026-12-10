@@ -11,6 +11,8 @@ class ContentMedia extends Model
 
     protected $fillable = ['kind', 'path', 'original_name', 'sort_order'];
 
+    protected $attributes = ['disk' => 'local'];
+
     public function version(): BelongsTo
     {
         return $this->belongsTo(ContentVersion::class, 'content_version_id');

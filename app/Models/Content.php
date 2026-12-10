@@ -14,7 +14,17 @@ class Content extends Model
 
     protected function casts(): array
     {
-        return ['status' => ContentStatus::class, 'minor_fix' => 'boolean'];
+        return ['status' => ContentStatus::class, 'minor_fix' => 'boolean', 'published_at' => 'datetime'];
+    }
+
+    protected static function booted(): void
+    {
+        // When it went live: its old versions' files go 7 days later, its final files move to R2 (storage:cleanup / storage:offload)
+        static::saving(function (Content $content) {
+            if ($content->isDirty('status') && $content->status === ContentStatus::Published && ! $content->published_at) {
+                $content->published_at = now();
+            }
+        });
     }
 
     /** "carousel" (new: one upload for all platforms) or legacy "linkedin_carousel" => PostType::Carousel */

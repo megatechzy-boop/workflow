@@ -137,8 +137,11 @@ class MetaController extends Controller
     }
 
     /** Meta downloads the image / video from this short-lived signed link (no login) */
-    public function media(ContentMedia $media): BinaryFileResponse
+    public function media(ContentMedia $media): \Symfony\Component\HttpFoundation\Response
     {
+        if ($media->disk === \App\Support\FileStore::R2) { // a published post's file already moved to R2: Meta follows the link
+            return \App\Support\FileStore::respond($media->disk, $media->path);
+        }
         $disk = Storage::disk('local');
         $path = $disk->path($media->path);
         // Instagram takes only JPEG photos: PNG / WebP are converted once (transparent parts become white)

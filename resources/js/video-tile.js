@@ -33,6 +33,7 @@ function grabFrame(src) {
         };
         timer = setTimeout(() => done(null), 25000);
         video.muted = true;
+        video.crossOrigin = 'anonymous'; // files on R2 come from another site: without this the frame cannot be read (bucket CORS allows our site)
         video.preload = 'metadata';
         video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(1, (video.duration || 4) / 4); });
         video.addEventListener('seeked', () => {

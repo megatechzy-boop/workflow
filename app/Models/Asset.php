@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Support\FileStore;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -10,6 +11,24 @@ use Illuminate\Support\Facades\Storage;
 class Asset extends Model
 {
     protected $fillable = ['client_id', 'calendar_item_id', 'uploaded_by', 'path', 'original_name', 'mime', 'size'];
+
+    /** A brand file that is not pinned is deleted this many days after upload (its people are told 15 days before) */
+    public const KEEP_DAYS = 60;
+
+    public const NOTICE_DAYS = 15;
+
+    protected $attributes = ['disk' => 'local', 'pinned' => false];
+
+    protected function casts(): array
+    {
+        return ['pinned' => 'boolean', 'delete_after' => 'datetime', 'delete_notice_at' => 'datetime'];
+    }
+
+    /** Pin: Admin or a team member of the brand, not the Customer */
+    public function canPin(User $user): bool
+    {
+        return $user->role !== Role::Client && self::canAccessBrand($user, $this->client_id);
+    }
 
     /** Customers: own brand only; team: all brands */
     public static function canAccessBrand(User $user, int $clientId): bool
@@ -61,8 +80,16 @@ class Asset extends Model
 
     protected static function booted(): void
     {
-        // Delete the file together with the record
-        static::deleted(fn (Asset $a) => Storage::disk('local')->delete(array_filter([$a->path, $a->thumb_path])));
+        static::creating(function (Asset $a) {
+            if (! $a->pinned && ! $a->delete_after) {
+                $a->delete_after = now()->addDays(self::KEEP_DAYS);
+            }
+        });
+        // Delete the file together with the record (the picture of a video is always on this server)
+        static::deleted(function (Asset $a) {
+            FileStore::delete([[$a->disk, $a->path]]);
+            Storage::disk('local')->delete(array_filter([$a->thumb_path]));
+        });
     }
 
     public function client(): BelongsTo

@@ -106,6 +106,13 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   read from the posts, newest first, month filter, Download + Open post; reel covers left out). The Customer sees their own brand's.
 - Assets grid: videos show a picture and load only on Play (`x-video-tile`, `resources/js/video-tile.js`); no ffmpeg on the host, so the first
   browser that shows a video without a picture takes a frame (one video at a time) and saves it (`thumb_path`); a reel's cover is used when it has one.
+- Storage (Cloudflare R2, branch `r2-storage`, `App\Support\FileStore` + `StorageRules`): uploads are saved on the server as before;
+  `storage:offload` (every minute, ~45 s per run, last in `routes/console.php`) moves brand files that are not pinned (10 min after upload) and
+  a Published post's final files (a day after `contents.published_at`) to R2 (`disk` column = local / r2); R2 files open through a 3-hour signed
+  R2 link. Brand files: "Pin" (team, not the Customer) = kept for good on the server; not pinned = deleted 60 days after upload
+  (`delete_after`), the Customer + brand team told 15 days before (never deleted without that notice). Old versions (V1, V2…) of a post go
+  7 days after it is Published; final files are never deleted. `storage:cleanup` at 03:45 (+ Admin bell when R2 passes 8.5 GB, weekly).
+  No R2 keys in the `.env` = nothing moves. Backblaze B2 only if R2 fills up.
 - Assets: "Rename" on each file (uploader, Admin or any team member of the brand; a Customer only their own files); the extension stays.
 - Public forms (no login): `/enquiry` → Leads (Clients permission; "Won" makes the client);
   `/onboarding/{token}` per client → client brief (Clients or Calendars permission). Never ask for passwords.

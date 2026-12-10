@@ -10,13 +10,14 @@ use App\Models\CalendarItem;
 use App\Models\Client;
 use App\Models\ContentMedia;
 use App\Models\User;
+use App\Support\FileStore;
 use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Brand library: customer/team photos and videos (can be linked to a calendar row) */
 class AssetController extends Controller
@@ -146,18 +147,32 @@ class AssetController extends Controller
     }
 
     /** Preview (image/video inline) */
-    public function show(Request $request, Asset $asset): BinaryFileResponse
+    public function show(Request $request, Asset $asset): Response
     {
         abort_unless($asset->canOpen($request->user()), 403);
 
-        return response()->file(Storage::disk('local')->path($asset->path));
+        return FileStore::respond($asset->disk, $asset->path, null, $asset->mime);
     }
 
-    public function download(Request $request, Asset $asset): BinaryFileResponse
+    public function download(Request $request, Asset $asset): Response
     {
         abort_unless($asset->canOpen($request->user()), 403);
 
-        return response()->download(Storage::disk('local')->path($asset->path), $asset->original_name);
+        return FileStore::respond($asset->disk, $asset->path, $asset->original_name);
+    }
+
+    /** Pin = keep for good (logo, brand kit): stays on this server, never deleted. Unpin = the 60 days start again */
+    public function pin(Request $request, Asset $asset): RedirectResponse
+    {
+        abort_unless($asset->canPin($request->user()), 403);
+        $pin = ! $asset->pinned;
+        $asset->forceFill([
+            'pinned' => $pin,
+            'delete_after' => $pin ? null : now()->addDays(Asset::KEEP_DAYS),
+            'delete_notice_at' => null,
+        ])->save();
+
+        return back()->with('status', $pin ? 'Pinned: this file is kept for good.' : 'Unpinned: this file will be deleted on '.$asset->delete_after->format('d M Y').'.');
     }
 
     /** New file name (the extension stays) */

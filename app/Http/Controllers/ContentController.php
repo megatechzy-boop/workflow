@@ -18,6 +18,7 @@ use App\Models\PointEntry;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\CaptionAi;
+use App\Support\FileStore;
 use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class ContentController extends Controller
 {
@@ -436,20 +438,20 @@ class ContentController extends Controller
     }
 
     /** Serve a private file after login + permission check (video seeking works) */
-    public function media(ContentMedia $media): BinaryFileResponse
+    public function media(ContentMedia $media): Response
     {
         Gate::authorize('view', $media->version->content);
 
-        return response()->file(Storage::disk('local')->path($media->path));
+        return FileStore::respond($media->disk, $media->path);
     }
 
     /** Download with a clean name: "acme-2026-11-05-carousel-slide-2.jpg" */
-    public function download(ContentMedia $media): BinaryFileResponse
+    public function download(ContentMedia $media): Response
     {
         $content = $media->version->content;
         Gate::authorize('view', $content);
 
-        return response()->download(Storage::disk('local')->path($media->path), $this->fileName($content, $media));
+        return FileStore::respond($media->disk, $media->path, $this->fileName($content, $media));
     }
 
     /** "Download all": one ZIP of a version's files (browsers block several downloads at once, phones keep only one) */
@@ -463,7 +465,7 @@ class ContentController extends Controller
         $zip->open($zipPath, \ZipArchive::OVERWRITE);
         foreach ($version->media as $media) {
             $name = $this->fileName($content, $media);
-            $zip->addFile(Storage::disk('local')->path($media->path), $name);
+            $zip->addFile(FileStore::localPath($media->disk, $media->path), $name);
             $zip->setCompressionName($name, \ZipArchive::CM_STORE); // photos/videos are compressed already: just store, fast
         }
         $zip->close();
@@ -505,13 +507,13 @@ class ContentController extends Controller
 
         $request->validate($this->versionRules($content->type()));
         $version = $content->versions()->where('number', $content->current_version)->firstOrFail();
-        $oldPaths = $version->media()->pluck('path')->all();
+        $oldMedia = $version->media()->get();
 
         DB::transaction(function () use ($request, $content, $version) {
             $version->media()->delete();
             $this->storeMedia($request, $content, $version, 'replaced');
         });
-        Storage::disk('local')->delete($oldPaths); // only after the new files are safely saved
+        FileStore::deleteMedia($oldMedia); // only after the new files are safely saved
 
         Notify::send([$content->approver], 'Files replaced', $this->title($content).': V'.$version->number.' files were replaced before review.', route('contents.show', $content));
 
