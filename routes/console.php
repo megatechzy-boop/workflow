@@ -100,7 +100,11 @@ Artisan::command('storage:offload {--seconds=45}', function () {
     if (! App\Support\FileStore::r2Ready()) {
         return $this->info('R2 keys are not in the .env: nothing moved.');
     }
+    Illuminate\Support\Facades\Cache::forget(App\Support\StorageRules::PAUSE_KEY); // run by hand: try now
     [$up, $down, $failed] = App\Support\StorageRules::offload((int) $this->option('seconds'));
+    if ($failed) {
+        $this->error('Stopped at the first failed file; the every-minute job waits '.App\Support\StorageRules::PAUSE_MINUTES.' minutes. Reason: Settings > Problem log or storage/logs.');
+    }
     $this->info("$up file(s) moved to R2, $down back to this server, $failed failed.");
 })->purpose('Move brand files and published posts\' files to Cloudflare R2');
 
@@ -196,4 +200,4 @@ Artisan::command('crm:duplicates-report', function () {
 })->purpose('Read-only: leads that share a phone number (what CRM step 2 will mark as duplicates)');
 
 // Last in the file: callbacks run one after another, so the slow file moving never holds up the jobs above
-Schedule::call(fn () => Artisan::call('storage:offload'))->name('storage-offload')->everyMinute()->withoutOverlapping(30);
+Schedule::call(fn () => App\Support\StorageRules::offload())->name('storage-offload')->everyMinute()->withoutOverlapping(30);

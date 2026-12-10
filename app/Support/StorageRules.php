@@ -27,18 +27,25 @@ class StorageRules
 
     public const OLD_VERSIONS_DAYS = 7;
 
+    public const PAUSE_KEY = 'storage-offload-paused';
+
+    public const PAUSE_MINUTES = 15;
+
     /**
      * Move files between this server and R2 (storage:offload, every minute). Stops starting new files after $seconds
      * (0 = no limit, for the first big move). Returns [moved to R2, moved back to this server, failed].
      */
     public static function offload(int $seconds = 45): array
     {
-        if (! FileStore::r2Ready()) {
+        if (! FileStore::r2Ready() || Cache::has(self::PAUSE_KEY)) {
             return [0, 0, 0];
         }
         $until = $seconds > 0 ? microtime(true) + $seconds : INF;
         $up = $down = $failed = 0;
-        $timeLeft = fn () => microtime(true) < $until;
+        // One failed move (R2 down, wrong keys): stop and wait 15 minutes, so the log does not fill up with the same error
+        $timeLeft = function () use (&$failed, $until) {
+            return $failed === 0 && microtime(true) < $until;
+        };
 
         $fromCustomer = fn ($q) => $q->where('role', Role::Client->value);
         // Pinned files and team uploads on R2 come back to this server
@@ -47,7 +54,8 @@ class StorageRules
             if (! $timeLeft()) {
                 break;
             }
-            FileStore::move($asset, 'local') ? $down++ : $failed++;
+            $moved = FileStore::move($asset, 'local');
+            $moved ? $down++ : ($moved === false ? $failed++ : null);
         }
         // Customer uploads not pinned: to R2 (a few minutes after upload)
         $toR2 = Asset::where('pinned', false)->where('disk', 'local')->whereHas('uploader', $fromCustomer)->where('created_at', '<', now()->subMinutes(10));
@@ -55,7 +63,8 @@ class StorageRules
             if (! $timeLeft()) {
                 break;
             }
-            FileStore::move($asset, FileStore::R2) ? $up++ : $failed++;
+            $moved = FileStore::move($asset, FileStore::R2);
+            $moved ? $up++ : ($moved === false ? $failed++ : null);
         }
         // Published posts' final files: to R2 a day after going live
         $final = ContentMedia::query()->select('content_media.*')
@@ -68,12 +77,17 @@ class StorageRules
             if (! $timeLeft()) {
                 break;
             }
-            if (FileStore::move($media, FileStore::R2)) {
+            $moved = FileStore::move($media, FileStore::R2);
+            if ($moved) {
                 $up++;
                 Storage::disk('local')->delete($media->path.'.jpg'); // the JPEG copy for Instagram is not needed any more
-            } else {
+            } elseif ($moved === false) {
                 $failed++;
             }
+        }
+
+        if ($failed) {
+            Cache::put(self::PAUSE_KEY, true, now()->addMinutes(self::PAUSE_MINUTES));
         }
 
         return [$up, $down, $failed];

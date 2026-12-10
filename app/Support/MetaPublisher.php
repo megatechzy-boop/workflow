@@ -6,7 +6,6 @@ use App\Enums\ContentStatus;
 use App\Models\Content;
 use App\Models\MetaPost;
 use App\Models\User;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Throwable;
 

@@ -136,6 +136,29 @@ class R2StorageTest extends TestCase
         Storage::disk('r2')->assertMissing($back->path);
     }
 
+    public function test_a_failed_upload_stops_the_job_for_15_minutes(): void
+    {
+        $gone = $this->asset('gone.mp4');
+        Storage::disk('local')->delete($gone->path); // missing on the server: skipped, never blocks the rest
+        $first = $this->asset('first.mp4');
+        $second = $this->asset('second.mp4');
+        // R2 refuses the first file: the run stops there and the job waits
+        $working = Storage::disk('r2');
+        $r2 = \Mockery::mock($working)->makePartial();
+        $r2->shouldReceive('writeStream')->andThrow(new \RuntimeException('handshake failure'));
+        Storage::set('r2', $r2);
+
+        $this->assertSame([0, 0, 1], StorageRules::offload(0));
+        $this->assertSame('local', $first->fresh()->disk);
+        $this->assertSame([0, 0, 0], StorageRules::offload(0)); // paused: R2 is not called again
+
+        Storage::set('r2', $working);
+        $this->travel(16)->minutes();
+        $this->assertSame([2, 0, 0], StorageRules::offload(0));
+        $this->assertSame('local', $gone->fresh()->disk);
+        $this->assertSame('r2', $second->fresh()->disk);
+    }
+
     public function test_nothing_moves_without_r2_keys(): void
     {
         config(['filesystems.disks.r2.key' => null]);

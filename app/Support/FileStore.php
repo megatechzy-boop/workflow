@@ -101,9 +101,10 @@ class FileStore
 
     /**
      * Move one file between this server and R2 (same path). The row is changed only after the copy is checked
-     * (same size); the old copy is removed last. Returns false (and reports) when it did not work.
+     * (same size); the old copy is removed last. Returns false (and reports) when it did not work,
+     * null when the file is not where the row says (nothing to move: skipped).
      */
-    public static function move(Asset|ContentMedia $file, string $to): bool
+    public static function move(Asset|ContentMedia $file, string $to): ?bool
     {
         $from = $file->disk === self::R2 ? self::R2 : 'local';
         if ($from === $to) {
@@ -113,7 +114,7 @@ class FileStore
         $target = Storage::disk($to);
         try {
             if (! $source->exists($file->path)) {
-                return false;
+                return null;
             }
             $stream = $source->readStream($file->path);
             $target->writeStream($file->path, $stream);
