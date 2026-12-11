@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\WorkflowNotification;
 use App\Support\StorageRules;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -330,5 +331,19 @@ class R2StorageTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => Role::Admin]))->get(route('admin.storage.index'))->assertOk()
             ->assertSeeInOrder(['Cloudflare R2', 'Backblaze B2', 'of 10.00 GB free', 'This server'])
             ->assertSeeInOrder(['Team uploads', '0', '0', '1']); // server, R2, B2
+    }
+
+    public function test_only_one_run_moves_files_at_a_time(): void
+    {
+        $raw = $this->asset('raw.mp4');
+        $lock = Cache::lock('storage-offload-run', 60);
+        $lock->get(); // the every-minute job is running
+
+        $this->assertSame([0, 0, 0], StorageRules::offload(0));
+        $this->artisan('storage:offload')->expectsOutput('The every-minute job is moving files right now. Try again in a minute.')->assertSuccessful();
+        $this->assertSame('local', $raw->fresh()->disk);
+
+        $lock->release();
+        $this->assertSame([1, 0, 0], StorageRules::offload(0));
     }
 }

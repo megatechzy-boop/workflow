@@ -64,6 +64,20 @@ class StorageRules
      */
     public static function offload(int $seconds = 45): array
     {
+        // One run at a time (the every-minute job and one started by hand): two runs on one file break each other
+        $lock = Cache::lock('storage-offload-run', $seconds > 0 ? 600 : 6 * 3600);
+        if (! $lock->get()) {
+            return [0, 0, 0];
+        }
+        try {
+            return self::moveAll($seconds);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private static function moveAll(int $seconds): array
+    {
         $until = $seconds > 0 ? microtime(true) + $seconds : INF;
         $up = $down = $failed = 0;
         $broken = []; // clouds that failed in this run

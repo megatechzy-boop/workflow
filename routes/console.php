@@ -99,6 +99,9 @@ Artisan::command('storage:offload {--seconds=45}', function () {
     if (! App\Support\FileStore::r2Ready() && ! App\Support\FileStore::b2Ready()) {
         return $this->info('R2 / B2 keys are not in the .env: nothing moved.');
     }
+    if (! Illuminate\Support\Facades\Cache::lock('storage-offload-run')->get(fn () => true)) {
+        return $this->info('The every-minute job is moving files right now. Try again in a minute.');
+    }
     App\Support\StorageRules::unpause(); // run by hand: try now
     [$up, $down, $failed] = App\Support\StorageRules::offload((int) $this->option('seconds'));
     if ($failed) {
