@@ -17,6 +17,7 @@ window.downloadCarouselPdf = (...args) => import('./carousel-pdf').then((m) => m
 window.renderQr = (img, text, width = 260) => import('qrcode').then((m) => m.toDataURL(text, { margin: 1, width })).then((url) => { img.src = url; });
 // Invoice / receipt => A4 PDF
 window.downloadDocPdf = (...args) => import('./doc-pdf').then((m) => m.default(...args));
+window.sendDocPdf = (...args) => import('./doc-pdf').then((m) => m.sendDocPdf(...args));
 
 // No double submit: a second tap on Approve / Revision / Save used to send the form twice
 // (the second one then failed). Buttons are disabled after the browser has read the clicked one.

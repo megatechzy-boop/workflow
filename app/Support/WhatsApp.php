@@ -56,7 +56,7 @@ class WhatsApp
      *
      * @param  array<int, string>  $params  body {{1}}, {{2}}…
      */
-    public static function sendTemplate(WhatsAppChat $chat, array $template, array $params, ?UploadedFile $headerFile, User $user): WhatsAppMessage
+    public static function sendTemplate(WhatsAppChat $chat, array $template, array $params, ?UploadedFile $headerFile, ?User $user): WhatsAppMessage
     {
         $components = [];
         $saved = [];
@@ -138,10 +138,10 @@ class WhatsApp
         return (string) $response->json('id');
     }
 
-    private static function saveOut(WhatsAppChat $chat, User $user, string $wamid, array $data): WhatsAppMessage
+    private static function saveOut(WhatsAppChat $chat, ?User $user, string $wamid, array $data): WhatsAppMessage
     {
         $message = $chat->messages()->create($data + ['wamid' => $wamid ?: null, 'direction' => 'out', 'source' => 'app',
-            'user_id' => $user->id, 'status' => 'sent', 'sent_at' => now()]);
+            'user_id' => $user?->id, 'status' => 'sent', 'sent_at' => now()]);
         $chat->update(['last_message_at' => now(), 'unread' => 0]);
 
         return $message;
@@ -362,17 +362,17 @@ class WhatsApp
 
     // ---- HTTP --------------------------------------------------------------------------------------
 
-    private static function graph(): \Illuminate\Http\Client\PendingRequest
+    public static function graph(): \Illuminate\Http\Client\PendingRequest
     {
         return Http::withToken((string) config('services.whatsapp.token'))->timeout(60);
     }
 
-    private static function url(string $path): string
+    public static function url(string $path): string
     {
         return config('services.meta.graph').$path;
     }
 
-    private static function fail(\Illuminate\Http\Client\Response $response): void
+    public static function fail(\Illuminate\Http\Client\Response $response): void
     {
         if ($response->failed()) {
             throw new RuntimeException($response->json('error.error_user_msg') ?? $response->json('error.message') ?? 'WhatsApp error '.$response->status());

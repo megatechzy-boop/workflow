@@ -46,6 +46,7 @@ class LeadIntake
 
         $lead->log('created', 'Lead added · '.(Lead::CHANNELS[$channel] ?? $channel), $by, ['channel' => $channel]);
         self::assign($lead, $assignTo ?? ($by && ! $by->isAdmin() ? $by : self::pickAssignee()), $by);
+        WhatsAppSend::welcomeLater($lead);
 
         return $lead;
     }

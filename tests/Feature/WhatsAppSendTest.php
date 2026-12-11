@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Role;
+use App\Models\Client;
+use App\Models\Invoice;
+use App\Models\Lead;
+use App\Models\User;
+use App\Models\WhatsAppChat;
+use App\Models\WhatsAppMessage;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Templates made from Settings > WhatsApp, lead welcome, follow-up reminder, invoice / receipt PDF, lead's WhatsApp button */
+class WhatsAppSendTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    /** Templates Meta has (all approved unless the test says otherwise) */
+    private array $templates = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.meta.app_id' => 'APP1', 'services.meta.app_secret' => 'app-secret', 'services.whatsapp' => [
+            'token' => 'wa-token', 'waba_id' => 'WABA1', 'phone_id' => 'PHONE1', 'verify_token' => 'verify-me',
+        ]]);
+        $this->admin = User::factory()->create(['role' => Role::Admin]);
+        $this->templates = [
+            ['name' => 'lead_welcome', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED',
+                'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, thank you for your enquiry about {{2}}.']]],
+            ['name' => 'follow_up_reminder', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED',
+                'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, a reminder of your {{2}} on {{3}} about {{4}}.']]],
+            ['name' => 'bill_document', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED',
+                'components' => [['type' => 'HEADER', 'format' => 'DOCUMENT'], ['type' => 'BODY', 'text' => 'Hi {{1}}, your {{2}} no. {{3}} for {{4}}.']]],
+        ];
+        Http::fake(function (Request $request) {
+            $url = $request->url();
+
+            return match (true) {
+                str_contains($url, '/message_templates') && $request->method() === 'GET' => Http::response(['data' => $this->templates]),
+                str_contains($url, '/message_templates') => Http::response(['id' => 'T1', 'status' => 'PENDING']),
+                str_contains($url, '/APP1/uploads') => Http::response(['id' => 'upload:S1']),
+                str_contains($url, '/upload:S1') => Http::response(['h' => 'sample-handle']),
+                str_contains($url, '/PHONE1/media') => Http::response(['id' => 'MEDIA1']),
+                str_contains($url, '/PHONE1/messages') => Http::response(['messages' => [['id' => 'wamid.out'.uniqid()]]]),
+                default => Http::response([]),
+            };
+        });
+    }
+
+    private function sent(): \Illuminate\Support\Collection
+    {
+        return collect(Http::recorded())->map(fn ($pair) => $pair[0])->filter(fn (Request $r) => str_contains($r->url(), '/PHONE1/messages'))->values();
+    }
+
+    public function test_admin_sends_the_ready_templates_to_meta_from_settings(): void
+    {
+        $this->templates = [];
+        $this->actingAs($this->admin)->get(route('admin.whatsapp.settings'))->assertOk()->assertSee('ready templates');
+        $this->post(route('admin.whatsapp.templates.ready'))->assertSessionHas('status');
+
+        $made = collect(Http::recorded())->map(fn ($pair) => $pair[0])
+            ->filter(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/WABA1/message_templates'))->values();
+        $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document'], $made->map(fn ($r) => $r['name'])->all());
+        $this->assertSame(['UTILITY'], $made->pluck('category')->unique()->values()->all());
+        $this->assertSame('sample-handle', $made[2]['components'][0]['example']['header_handle'][0]);
+        $sample = collect(Http::recorded())->first(fn ($pair) => str_contains($pair[0]->url(), '/upload:S1'))[0];
+        $this->assertStringStartsWith('%PDF-1.4', $sample->body());
+
+        // own template: every blank needs a sample value
+        $this->post(route('admin.whatsapp.templates.store'), ['name' => 'payment_due', 'category' => 'UTILITY',
+            'body' => 'Hi {{1}}, your payment of {{2}} is due.', 'examples' => 'Asha'])->assertSessionHasErrors('examples');
+        $this->post(route('admin.whatsapp.templates.store'), ['name' => 'Payment Due', 'category' => 'UTILITY',
+            'body' => 'Hi there.'])->assertSessionHasErrors('name');
+        $this->post(route('admin.whatsapp.templates.store'), ['name' => 'payment_due', 'category' => 'UTILITY',
+            'body' => 'Hi {{1}}, your payment of {{2}} is due.', 'examples' => "Asha\nRs. 500"])->assertSessionHas('status');
+        Http::assertSent(fn (Request $r) => ($r['name'] ?? null) === 'payment_due' && $r['components'][0]['example']['body_text'] === [['Asha', 'Rs. 500']]);
+    }
+
+    public function test_website_enquiry_gets_the_welcome_once(): void
+    {
+        $form = ['name' => 'Asha Patil', 'phone' => '98765 43210', 'needs' => ['SEO'], 'goal' => 'More leads', 'consent' => '1'];
+        $this->post(route('enquiry.submit'), $form)->assertRedirect(route('enquiry.thanks'));
+
+        $lead = Lead::where('name', 'Asha Patil')->sole();
+        $this->assertCount(1, $this->sent());
+        $this->assertSame(['type' => 'text', 'text' => 'Asha'], $this->sent()[0]['template']['components'][0]['parameters'][0]);
+        $this->assertSame('SEO', $this->sent()[0]['template']['components'][0]['parameters'][1]['text']);
+        $this->assertSame('919876543210', $this->sent()[0]['to']);
+        $this->assertSame($lead->whatsapp_chat_id, WhatsAppChat::sole()->id);
+        $this->assertTrue($lead->activities()->where('body', 'WhatsApp welcome sent')->exists());
+
+        \App\Support\LeadIntake::capture(['name' => 'Asha again', 'phone' => '9876543210'], 'website'); // same number: a duplicate
+        app()->terminate();
+        $this->assertSame(2, Lead::count());
+        $this->assertCount(1, $this->sent()); // no second welcome
+    }
+
+    public function test_no_welcome_while_the_template_is_not_approved(): void
+    {
+        $this->templates[0]['status'] = 'PENDING';
+        $this->templates = array_values(array_filter($this->templates, fn ($t) => $t['status'] === 'APPROVED'));
+        $this->post(route('enquiry.submit'), ['name' => 'Asha', 'phone' => '9876543210', 'needs' => ['SEO'], 'goal' => 'More leads', 'consent' => '1']);
+
+        $this->assertCount(0, $this->sent());
+        $this->assertSame(1, Lead::count());
+    }
+
+    public function test_lead_whatsapp_button_opens_the_inbox_chat_for_people_with_the_inbox(): void
+    {
+        $lead = Lead::create(['name' => 'Asha', 'phone' => '09876543210', 'channel' => 'excel']);
+        $this->actingAs($this->admin)->get(route('crm.leads.show', $lead))->assertSee(route('whatsapp.lead', $lead), false);
+        $chat = null;
+        $this->get(route('whatsapp.lead', $lead))->assertRedirect(route('whatsapp.show', $chat = WhatsAppChat::where('wa_id', '919876543210')->first()));
+        $this->assertSame($chat->id, $lead->fresh()->whatsapp_chat_id);
+
+        $sales = User::factory()->create(['role' => Role::SalesExecutive]);
+        $lead->update(['assigned_to' => $sales->id]);
+        $this->actingAs($sales)->get(route('crm.leads.show', $lead))->assertOk()->assertSee('https://wa.me/919876543210', false);
+        $this->get(route('whatsapp.lead', $lead))->assertForbidden();
+    }
+
+    public function test_follow_up_reminder_only_for_one_still_ahead(): void
+    {
+        $lead = Lead::create(['name' => 'Asha Patil', 'phone' => '9876543210', 'channel' => 'excel', 'needs' => ['Local SEO']]);
+        $ahead = $lead->followUps()->create(['due_at' => now()->addDay()->setTime(11, 0), 'type' => 'call']);
+        $missed = $lead->followUps()->create(['due_at' => now()->subDay(), 'type' => 'call']);
+
+        $this->actingAs($this->admin)->get(route('crm.leads.show', $lead))->assertSee(route('crm.follow-ups.whatsapp', $ahead), false)
+            ->assertDontSee(route('crm.follow-ups.whatsapp', $missed), false);
+        $this->post(route('crm.follow-ups.whatsapp', $ahead))->assertSessionHas('status');
+        $params = collect($this->sent()[0]['template']['components'][0]['parameters'])->pluck('text')->all();
+        $this->assertSame(['Asha', 'call', $ahead->due_at->format('d M, h:i a'), 'Local SEO'], $params);
+        $this->assertSame('follow_up_reminder', $this->sent()[0]['template']['name']);
+
+        $this->post(route('crm.follow-ups.whatsapp', $missed))->assertSessionHasErrors('whatsapp');
+        $this->assertCount(1, $this->sent());
+    }
+
+    public function test_invoice_pdf_goes_as_a_file_inside_24_hours_else_with_the_template(): void
+    {
+        $client = Client::create(['name' => 'Sunrise Yoga', 'phone' => '+91 98222-33344']);
+        $bill = Invoice::create(['client_id' => $client->id, 'invoice_date' => '2026-12-01', 'due_date' => '2026-12-05', 'sent_at' => now(),
+            'items' => [['name' => 'Growth package', 'qty' => 1, 'rate' => 15000, 'kind' => 'package']]]);
+        $pdf = fn () => UploadedFile::fake()->create('invoice.pdf', 40, 'application/pdf');
+
+        $this->actingAs($this->admin)->get(route('admin.billing.show', $bill))->assertSee('Send on WhatsApp');
+        $this->postJson(route('admin.billing.whatsapp', $bill), ['file' => $pdf()])->assertOk()->assertJson(['message' => 'Invoice sent on WhatsApp to Sunrise Yoga.']);
+        $first = $this->sent()[0];
+        $this->assertSame('bill_document', $first['template']['name']);
+        $this->assertSame('MEDIA1', $first['template']['components'][0]['parameters'][0]['document']['id']);
+        $this->assertSame(['Sunrise Yoga', 'invoice', $bill->number, 'Rs. 15,000.00'], collect($first['template']['components'][1]['parameters'])->pluck('text')->all());
+
+        WhatsAppChat::sole()->update(['last_inbound_at' => now()->subHour()]); // the client wrote: free PDF inside 24 hours
+        $payment = $bill->payments()->create(['date' => '2026-12-04', 'method' => 'UPI', 'amount' => 5000]);
+        $this->postJson(route('admin.billing.receipt.whatsapp', $payment), ['file' => $pdf()])->assertOk();
+        $this->assertSame('document', $this->sent()[1]['type']);
+        $this->assertSame('Payment receipt '.$payment->number.' · Rs. 5,000.00', $this->sent()[1]['document']['caption']);
+        $this->assertSame(2, WhatsAppMessage::where('direction', 'out')->count());
+
+        $client->update(['phone' => null]);
+        $this->postJson(route('admin.billing.whatsapp', $bill), ['file' => $pdf()])->assertStatus(422)->assertJson(['message' => 'This client has no phone number (Clients > Edit).']);
+    }
+}

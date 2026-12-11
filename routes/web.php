@@ -135,6 +135,7 @@ Route::middleware('auth')->group(function () {
     Route::get('whatsapp', [WhatsAppController::class, 'index'])->name('whatsapp.index');
     Route::post('whatsapp/new', [WhatsAppController::class, 'newChat'])->name('whatsapp.new');
     Route::get('whatsapp/file/{message}', [WhatsAppController::class, 'media'])->name('whatsapp.media');
+    Route::get('whatsapp/lead/{lead}', [WhatsAppController::class, 'lead'])->name('whatsapp.lead');
     Route::get('whatsapp/{chat}', [WhatsAppController::class, 'show'])->name('whatsapp.show');
     Route::get('whatsapp/{chat}/poll', [WhatsAppController::class, 'poll'])->name('whatsapp.poll');
     Route::post('whatsapp/{chat}/send', [WhatsAppController::class, 'send'])->name('whatsapp.send');
@@ -207,6 +208,7 @@ Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.'
     Route::post('leads/{lead}/follow-ups', [CrmLeadController::class, 'storeFollowUp'])->name('leads.follow-ups.store');
     Route::post('follow-ups/{followUp}/done', [CrmLeadController::class, 'doneFollowUp'])->name('follow-ups.done');
     Route::get('follow-ups', [CrmLeadController::class, 'followUps'])->name('follow-ups.index');
+    Route::post('follow-ups/{followUp}/whatsapp', [CrmLeadController::class, 'remindFollowUp'])->name('follow-ups.whatsapp');
 });
 
 // The browser reports an upload that broke on the way (Settings > Problem log)
@@ -234,6 +236,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('whatsapp', [WhatsAppController::class, 'settings'])->name('whatsapp.settings');
     Route::post('whatsapp/connect', [WhatsAppController::class, 'connect'])->name('whatsapp.connect');
     Route::post('whatsapp/linked', [WhatsAppController::class, 'linked'])->name('whatsapp.linked');
+    Route::post('whatsapp/templates/ready', [WhatsAppController::class, 'readyTemplates'])->name('whatsapp.templates.ready');
+    Route::post('whatsapp/templates', [WhatsAppController::class, 'storeTemplate'])->name('whatsapp.templates.store');
+    Route::delete('whatsapp/templates', [WhatsAppController::class, 'destroyTemplate'])->name('whatsapp.templates.destroy');
     Route::get('google', [GoogleController::class, 'index'])->name('google.index');
     Route::get('google/connect', [GoogleController::class, 'connect'])->name('google.connect');
     Route::post('google/refresh', [GoogleController::class, 'refresh'])->name('google.refresh');
@@ -262,6 +267,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::put('billing/{invoice}/amount', [BillingController::class, 'amount'])->name('billing.amount');
     Route::post('billing/{invoice}/payments', [BillingController::class, 'pay'])->name('billing.pay');
     Route::get('receipts/{payment}', [BillingController::class, 'receipt'])->name('billing.receipt');
+    Route::post('billing/{invoice}/whatsapp', [BillingController::class, 'whatsappInvoice'])->name('billing.whatsapp');
+    Route::post('receipts/{payment}/whatsapp', [BillingController::class, 'whatsappReceipt'])->name('billing.receipt.whatsapp');
     Route::delete('receipts/{payment}', [BillingController::class, 'destroyPayment'])->name('billing.receipt.destroy');
     Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');

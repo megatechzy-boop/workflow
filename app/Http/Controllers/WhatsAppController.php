@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppMessage;
 use App\Support\WhatsApp;
+use App\Support\WhatsAppTemplates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -127,6 +128,19 @@ class WhatsAppController extends Controller
         return redirect()->route('whatsapp.show', $chat)->with('status', 'Template sent.');
     }
 
+    /** The lead page's WhatsApp button: the lead's chat in the inbox (made if new) */
+    public function lead(Request $request, \App\Models\Lead $lead): RedirectResponse
+    {
+        $this->allow($request);
+        try {
+            $chat = \App\Support\WhatsAppSend::leadChat($lead);
+        } catch (Throwable $e) {
+            return back()->withErrors(['whatsapp' => $e->getMessage()]);
+        }
+
+        return redirect()->route('whatsapp.show', $chat);
+    }
+
     public function media(Request $request, WhatsAppMessage $message): BinaryFileResponse
     {
         $this->allow($request, $message->chat);
@@ -158,7 +172,17 @@ class WhatsAppController extends Controller
             }
         }
 
-        return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error,
+        $templates = null;
+        if (WhatsApp::ready()) {
+            try {
+                $templates = WhatsAppTemplates::all();
+            } catch (Throwable $e) {
+                $error ??= $e->getMessage();
+            }
+        }
+
+        return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error, 'templates' => $templates,
+            'readyTemplates' => WhatsAppTemplates::ready(),
             'webhook' => route('whatsapp.webhook'), 'hasVerifyToken' => (bool) config('services.whatsapp.verify_token'),
             'appId' => config('services.meta.app_id'), 'signupConfig' => config('services.whatsapp.signup_config_id'),
             'chats' => WhatsAppChat::count(), 'lastIn' => WhatsAppMessage::where('direction', 'in')->max('sent_at')]);
@@ -198,6 +222,61 @@ class WhatsAppController extends Controller
             .($same ? '' : ' Now put WHATSAPP_WABA_ID='.$link['waba_id'].' and WHATSAPP_PHONE_ID='.$link['phone_id'].' in the server .env.'));
     }
 
+    /** Settings > WhatsApp: add the app's ready templates (only the ones not made yet) */
+    public function readyTemplates(): RedirectResponse
+    {
+        $have = collect(rescue(fn () => WhatsAppTemplates::all(), [], true))->pluck('name');
+        $made = [];
+        try {
+            foreach (WhatsAppTemplates::ready() as $name => $t) {
+                if (! $have->contains($name)) {
+                    WhatsAppTemplates::create($name, $t['category'], $t['body'], $t['examples'], $t['header']);
+                    $made[] = $t['label'];
+                }
+            }
+        } catch (Throwable $e) {
+            return back()->withErrors(['whatsapp' => 'Meta said: '.$e->getMessage()]);
+        }
+
+        return back()->with('status', $made ? 'Sent to Meta for review: '.implode(', ', $made).'. Approval usually takes a few minutes.' : 'All ready templates are already there.');
+    }
+
+    /** Settings > WhatsApp: a new template of your own, sent to Meta for review */
+    public function storeTemplate(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/'],
+            'category' => ['required', 'in:UTILITY,MARKETING'],
+            'header' => ['nullable', 'in:DOCUMENT'],
+            'body' => ['required', 'string', 'max:1024'],
+            'examples' => ['nullable', 'string', 'max:1000'],
+        ], ['name.regex' => 'Name: small letters, numbers and _ only, e.g. payment_due.']);
+        preg_match_all('/\{\{(\d+)\}\}/', $data['body'], $m);
+        $count = $m[1] ? max(array_map('intval', $m[1])) : 0;
+        $examples = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) ($data['examples'] ?? ''))), 'strlen'));
+        if (count($examples) < $count) {
+            return back()->withInput()->withErrors(['examples' => "Give a sample value for each of the {$count} blank(s), one per line."]);
+        }
+        try {
+            WhatsAppTemplates::create($data['name'], $data['category'], $data['body'], array_slice($examples, 0, $count), $data['header'] ?? null);
+        } catch (Throwable $e) {
+            return back()->withInput()->withErrors(['whatsapp' => 'Meta said: '.$e->getMessage()]);
+        }
+
+        return back()->with('status', "Template {$data['name']} sent to Meta for review.");
+    }
+
+    public function destroyTemplate(Request $request): RedirectResponse
+    {
+        $name = $request->validate(['name' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9_]+$/']])['name'];
+        try {
+            WhatsAppTemplates::delete($name);
+        } catch (Throwable $e) {
+            return back()->withErrors(['whatsapp' => 'Meta said: '.$e->getMessage()]);
+        }
+
+        return back()->with('status', "Template {$name} deleted.");
+    }
     /** The inbox permission; a chat of a personal phone contact (not in the CRM) is not there for anyone */
     private function allow(Request $request, ?WhatsAppChat $chat = null): \App\Models\User
     {

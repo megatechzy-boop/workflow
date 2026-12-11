@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Support\Billing;
 use App\Support\Month;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +75,8 @@ class BillingController extends Controller
 
     public function show(Invoice $invoice): View
     {
-        return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments', 'carriedTo'])]);
+        return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments', 'carriedTo']),
+            'whatsappUrl' => \App\Support\WhatsApp::ready() ? route('admin.billing.whatsapp', $invoice) : null]);
     }
 
     /** A bill not sent yet: change any line (ad spend, extras, package amount), dates; previous balances can be taken out */
@@ -180,7 +182,29 @@ class BillingController extends Controller
 
     public function receipt(Payment $payment): View
     {
-        return view('office.receipt', ['payment' => $payment->load('invoice.client', 'invoice.payments')]);
+        return view('office.receipt', ['payment' => $payment->load('invoice.client', 'invoice.payments'),
+            'whatsappUrl' => \App\Support\WhatsApp::ready() ? route('admin.billing.receipt.whatsapp', $payment) : null]);
+    }
+
+    /** "Send on WhatsApp": the PDF the browser made, to the client's phone */
+    public function whatsappInvoice(Request $request, Invoice $invoice): JsonResponse
+    {
+        return $this->whatsapp($request, $invoice);
+    }
+
+    public function whatsappReceipt(Request $request, Payment $payment): JsonResponse
+    {
+        return $this->whatsapp($request, $payment);
+    }
+
+    private function whatsapp(Request $request, Invoice|Payment $doc): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:16384', 'mimes:pdf']]);
+        try {
+            return response()->json(['message' => \App\Support\WhatsAppSend::bill($doc, $request->file('file'), $request->user())]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
     }
 
     public function destroyPayment(Payment $payment): RedirectResponse

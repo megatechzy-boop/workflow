@@ -23,7 +23,7 @@
                 <div class="flex flex-wrap gap-2">
                     <a href="tel:+{{ $lead->phoneDigits() }}" class="flex-1 px-4 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2">
                         <x-icon name="phone" class="w-4 h-4" /> Call {{ $lead->phone }}</a>
-                    <a href="https://wa.me/{{ $lead->phoneDigits() }}" target="_blank" rel="noopener" class="flex-1 px-4 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center justify-center gap-2">
+                    <a href="{{ $lead->whatsappUrl() }}" @if (! $lead->opensInbox()) target="_blank" rel="noopener" @endif class="flex-1 px-4 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center justify-center gap-2">
                         <x-icon name="chat" class="w-4 h-4" /> WhatsApp</a>
                 </div>
                 <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
@@ -91,6 +91,7 @@
                             · <span class="{{ $late ? 'text-red-700 font-medium' : '' }}">{{ $followUp->due_at->format('d M, h:i a') }}{{ $late ? ' (missed)' : '' }}</span>
                             @if ($followUp->note)<div class="text-gray-600">{{ $followUp->note }}</div>@endif
                         </div>
+                        @include('crm._whatsapp-reminder')
                         <button type="button" @click="done = !done" class="px-3 min-h-[44px] rounded-xl border border-gray-300 bg-white text-sm font-semibold text-gray-700">Done</button>
                         <form x-show="done" x-cloak method="POST" action="{{ route('crm.follow-ups.done', $followUp) }}" class="w-full flex gap-2">
                             @csrf

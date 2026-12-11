@@ -6,6 +6,31 @@ import html2canvas from 'html2canvas';
  * (standard PDF fonts have no ₹ sign); a long document is split over several pages.
  */
 export default async function docPdf(element, filename) {
+    (await buildPdf(element)).save(filename);
+}
+
+/** "Send on WhatsApp": the same PDF, posted to the app, which sends it to the client's phone */
+export async function sendDocPdf(element, filename, url) {
+    const body = new FormData();
+    body.append('file', new File([(await buildPdf(element)).output('blob')], filename, { type: 'application/pdf' }));
+    try {
+        const response = await fetch(url, { method: 'POST', body, headers: {
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, Accept: 'application/json' } });
+        const data = await response.json().catch(() => ({}));
+        say(data.message || (response.ok ? 'Sent.' : 'Not sent (error ' + response.status + '). Try again.'), response.ok);
+    } catch (e) {
+        say('Not sent: no internet connection. Try again.', false);
+    }
+}
+
+/** The document page has no app styles: the answer goes in its top bar */
+function say(text, ok) {
+    const note = document.getElementById('doc-note');
+    note.textContent = text;
+    note.style.color = ok ? '#166534' : '#b91c1c';
+}
+
+async function buildPdf(element) {
     const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -22,5 +47,5 @@ export default async function docPdf(element, filename) {
         }
         doc.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageWidth, slice.height * (pageWidth / canvas.width));
     }
-    doc.save(filename);
+    return doc;
 }

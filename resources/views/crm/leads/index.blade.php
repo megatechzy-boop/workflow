@@ -71,7 +71,7 @@
                         <div class="flex items-center gap-2">
                             <a href="tel:+{{ $lead->phoneDigits() }}" class="px-3 min-h-[44px] rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 inline-flex items-center gap-1" aria-label="Call {{ $lead->name }}">
                                 <x-icon name="phone" class="w-4 h-4" /> Call</a>
-                            <a href="https://wa.me/{{ $lead->phoneDigits() }}" target="_blank" rel="noopener" class="px-3 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center gap-1" aria-label="WhatsApp {{ $lead->name }}">
+                            <a href="{{ $lead->whatsappUrl() }}" @if (! $lead->opensInbox()) target="_blank" rel="noopener" @endif class="px-3 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center gap-1" aria-label="WhatsApp {{ $lead->name }}">
                                 <x-icon name="chat" class="w-4 h-4" /> WhatsApp</a>
                         </div>
                     </div>

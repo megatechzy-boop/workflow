@@ -4,11 +4,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title')</title>
     @vite(['resources/js/app.js'])
     <style>
         body { margin: 0; background: #eef1f4; font-family: Helvetica, Arial, sans-serif; color: #1f2937; }
         .bar { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+        .bar { flex-wrap: wrap; align-items: center; }
+        #doc-note { width: 100%; text-align: center; font: 600 13px Helvetica, Arial, sans-serif; }
+        #doc-note:empty { display: none; }
         .bar a, .bar button { font: 600 14px Helvetica, Arial, sans-serif; padding: 9px 16px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; color: #374151; text-decoration: none; cursor: pointer; }
         .bar .primary { background: #0A7A6C; border-color: #0A7A6C; color: #fff; }
         .wrap { overflow-x: auto; padding: 20px 10px; }
@@ -33,7 +37,11 @@
     <div class="bar">
         <a href="{{ $backUrl ?? route('admin.billing.index', ['month' => ($backMonth ?? now())->format('Y-m')]) }}">Back</a>
         <button type="button" class="primary" onclick="this.disabled = true; downloadDocPdf(document.getElementById('doc'), @js($filename)).finally(() => this.disabled = false)">Download PDF</button>
+        @if ($whatsappUrl ?? null)
+            <button type="button" onclick="this.disabled = true; sendDocPdf(document.getElementById('doc'), @js($filename), @js($whatsappUrl)).finally(() => this.disabled = false)">Send on WhatsApp</button>
+        @endif
         <button type="button" onclick="print()">Print</button>
+        <div id="doc-note" role="status"></div>
     </div>
     <div class="wrap">
         <div class="doc" id="doc">

@@ -5,6 +5,7 @@
     'filename' => 'paymentreceipt-'.$payment->number.'-'.Str::slug($client->name).'.pdf',
     'backMonth' => $invoice->invoice_date,
     'backUrl' => $backUrl ?? null,
+    'whatsappUrl' => $whatsappUrl ?? null,
 ])
 @section('title', 'Payment receipt '.$payment->number)
 

@@ -139,6 +139,17 @@ class Lead extends Model
     }
 
     /** "098765 43210" / "+91 98765-43210" => "919876543210" (for tel: and wa.me) */
+    /** People with the WhatsApp inbox open the lead's chat in the app; others their own WhatsApp */
+    public function opensInbox(): bool
+    {
+        return \App\Support\WhatsApp::ready() && (bool) auth()->user()?->hasPermission(\App\Enums\Permission::WhatsAppChat);
+    }
+
+    public function whatsappUrl(): string
+    {
+        return $this->opensInbox() ? route('whatsapp.lead', $this) : 'https://wa.me/'.$this->phoneDigits();
+    }
+
     public function phoneDigits(): string
     {
         $digits = ltrim(preg_replace('/\D/', '', $this->phone), '0');

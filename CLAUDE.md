@@ -168,6 +168,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   chat in a scanned browser. One push per waiting chat to everyone with the permission. Settings > WhatsApp: "Connect webhook" (+ one-time history sync).
   Personal contacts hidden: a number from the phone's contacts sync (`is_phone_contact`) shows in the inbox, search, badge and alerts only
   when it is in the CRM (lead, Meta lead or client phone, last 10 digits; `WhatsAppChat::visible`); unknown numbers always show. "New WhatsApp" to it makes it a business chat.
+  Templates are made in Settings > WhatsApp (sent to Meta for review, status + reject reason shown, Delete; "Add the app's ready templates").
+  The app's own sends (`WhatsAppSend`, templates `WhatsAppTemplates::ready`, worded as Utility): welcome to a new website / hand-added lead
+  (not a duplicate; after the response), "Send reminder" on a follow-up still ahead (lead page + Follow-ups), "Send on WhatsApp" on an
+  invoice / receipt (the browser's PDF to the client's phone: a plain PDF inside 24 h, else the bill template). The lead's WhatsApp button
+  opens the app's chat for people with the inbox (others: wa.me). A template not approved yet = nothing auto-sent.
   A number that is Offline in WhatsApp Manager (#133010 "Account not registered") is linked with "Link WhatsApp Business app number"
   (Embedded Signup, `featureType` whatsapp_business_app_onboarding, config `WHATSAPP_SIGNUP_CONFIG_ID`; Meta allows it only for a Tech Provider app):
   the code's business token subscribes the account and asks for contacts + history at once; the page then says which WABA / phone IDs go in the `.env`.

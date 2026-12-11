@@ -29,7 +29,7 @@ return [
         'app_id' => env('META_APP_ID'),
         'app_secret' => env('META_APP_SECRET'),
         'config_id' => env('META_CONFIG_ID'), // Facebook Login for Business configuration
-        'graph' => 'https://graph.facebook.com/v21.0',
+        'graph' => env('META_GRAPH_URL', 'https://graph.facebook.com/v21.0'), // tests / local demo may point it elsewhere
     ],
 
     // WhatsApp Cloud API on the Mega Techzy number (coexistence with the WhatsApp Business app). Token = system user token, only in the server .env

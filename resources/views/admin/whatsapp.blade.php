@@ -30,6 +30,82 @@
                 <p class="text-sm text-gray-600">{{ $chats }} chat(s). Last message in: {{ $lastIn ? \Illuminate\Support\Carbon::parse($lastIn)->diffForHumans() : 'none yet' }}.</p>
             </div>
 
+            @if ($ready)
+                <div class="card p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="font-semibold text-gray-900">Message templates</h3>
+                        @if (is_array($templates) && collect($readyTemplates)->keys()->diff(collect($templates)->pluck('name'))->isNotEmpty())
+                            <form method="POST" action="{{ route('admin.whatsapp.templates.ready') }}">
+                                @csrf
+                                <button class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold min-h-[44px]">Add the app's ready templates</button>
+                            </form>
+                        @endif
+                    </div>
+                    <p class="text-sm text-gray-600">Needed for the first message to a number and after 24 hours. Made here, Meta reviews them (usually a few minutes).
+                        Utility (≈ ₹0.12 each) is for an update the customer expects; with an offer or a link Meta makes it Marketing (≈ ₹0.86).
+                        The app uses: {{ collect($readyTemplates)->map(fn ($t, $n) => $t['label'].' ('.$n.')')->implode(', ') }}.</p>
+                    @if (is_array($templates))
+                        <div class="divide-y border rounded-xl">
+                            @forelse ($templates as $t)
+                                <div class="p-3 flex items-start justify-between gap-3">
+                                    <div class="min-w-0 text-sm">
+                                        <div class="font-semibold text-gray-900 break-all">{{ $t['name'] }}
+                                            <span class="text-xs font-normal text-gray-500">· {{ ucfirst(strtolower($t['category'])) }} · {{ $t['language'] }}{{ $t['header'] === 'DOCUMENT' ? ' · PDF' : '' }}</span></div>
+                                        <div class="text-xs mt-0.5 {{ ['APPROVED' => 'text-green-700', 'REJECTED' => 'text-red-700'][$t['status']] ?? 'text-amber-700' }}">
+                                            {{ ['APPROVED' => 'Approved', 'PENDING' => 'In review', 'REJECTED' => 'Rejected', 'PAUSED' => 'Paused', 'DISABLED' => 'Disabled'][$t['status']] ?? $t['status'] }}{{ $t['reason'] ? ': '.str_replace('_', ' ', strtolower($t['reason'])) : '' }}</div>
+                                        <div class="text-gray-600 mt-1">{{ $t['body'] }}</div>
+                                    </div>
+                                    <form method="POST" action="{{ route('admin.whatsapp.templates.destroy') }}" class="shrink-0">
+                                        @csrf @method('DELETE')
+                                        <input type="hidden" name="name" value="{{ $t['name'] }}">
+                                        <button data-confirm="Delete template {{ $t['name'] }}? Meta does not allow the same name again for 30 days." class="px-3 min-h-[40px] rounded-xl border border-gray-200 text-sm text-gray-700">Delete</button>
+                                    </form>
+                                </div>
+                            @empty
+                                <div class="p-3 text-sm text-gray-500">No templates yet.</div>
+                            @endforelse
+                        </div>
+                    @endif
+
+                    <details class="border rounded-xl p-3" @if ($errors->has('examples') || old('body')) open @endif>
+                        <summary class="text-sm font-semibold text-gray-900 cursor-pointer">New template</summary>
+                        <form method="POST" action="{{ route('admin.whatsapp.templates.store') }}" class="space-y-3 mt-3">
+                            @csrf
+                            <div class="grid sm:grid-cols-3 gap-3">
+                                <div>
+                                    <x-input-label for="tpl-name" value="Name" />
+                                    <x-text-input id="tpl-name" name="name" class="mt-1 w-full" :value="old('name')" placeholder="payment_due" required />
+                                </div>
+                                <div>
+                                    <x-input-label for="tpl-category" value="Category" />
+                                    <select id="tpl-category" name="category" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                        <option value="UTILITY" @selected(old('category') === 'UTILITY')>Utility (update, reminder)</option>
+                                        <option value="MARKETING" @selected(old('category') === 'MARKETING')>Marketing (offer, promotion)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <x-input-label for="tpl-header" value="Attachment" />
+                                    <select id="tpl-header" name="header" class="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                        <option value="">None</option>
+                                        <option value="DOCUMENT" @selected(old('header') === 'DOCUMENT')>PDF</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="tpl-body" class="block font-medium text-sm text-gray-700">Message (blanks: @{{1}}, @{{2}}…; not at the very start or end)</label>
+                                <textarea id="tpl-body" name="body" rows="3" class="mt-1 w-full rounded-md border-gray-300 text-sm" required>{{ old('body') }}</textarea>
+                            </div>
+                            <div>
+                                <x-input-label for="tpl-examples" value="Sample value for each blank, one per line" />
+                                <textarea id="tpl-examples" name="examples" rows="2" class="mt-1 w-full rounded-md border-gray-300 text-sm">{{ old('examples') }}</textarea>
+                                <x-input-error :messages="$errors->get('examples')" class="mt-1" />
+                            </div>
+                            <button class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold min-h-[44px]">Send to Meta for review</button>
+                        </form>
+                    </details>
+                </div>
+            @endif
+
             <div class="card p-4 space-y-2">
                 <h3 class="font-semibold text-gray-900">Link the WhatsApp Business app number</h3>
                 <p class="text-sm text-gray-700">For a number that is Offline in WhatsApp Manager: Meta opens a window, you type the number and follow Meta's steps

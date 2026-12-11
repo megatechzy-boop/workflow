@@ -194,6 +194,19 @@ class CrmLeadController extends Controller
         return back()->with('status', 'Follow-up added.');
     }
 
+    /** "Send reminder": the follow-up reminder template on WhatsApp */
+    public function remindFollowUp(Request $request, LeadFollowUp $followUp): RedirectResponse
+    {
+        $this->authorizeLead($request, $followUp->lead);
+        try {
+            \App\Support\WhatsAppSend::reminder($followUp, $request->user());
+        } catch (\Throwable $e) {
+            return back()->withErrors(['whatsapp' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'WhatsApp reminder sent to '.$followUp->lead->name.'.');
+    }
+
     public function doneFollowUp(Request $request, LeadFollowUp $followUp): RedirectResponse
     {
         $lead = $followUp->lead;
