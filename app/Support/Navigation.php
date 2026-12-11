@@ -71,7 +71,7 @@ class Navigation
             }
         }
         if ($user->hasPermission(Permission::WhatsAppChat)) {
-            $add('Sales', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::where('unread', '>', 0)->count());
+            $add('Sales', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::visible()->where('unread', '>', 0)->count());
         }
 
         if ($user->hasPermission(Permission::ManageClients)) {

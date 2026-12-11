@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -11,11 +12,35 @@ class WhatsAppChat extends Model
 {
     protected $table = 'whatsapp_chats';
 
-    protected $fillable = ['wa_id', 'name', 'last_message_at', 'last_inbound_at', 'unread'];
+    protected $fillable = ['wa_id', 'name', 'is_phone_contact', 'last_message_at', 'last_inbound_at', 'unread'];
 
     protected function casts(): array
     {
-        return ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime'];
+        return ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'is_phone_contact' => 'boolean'];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(fn (WhatsAppChat $chat) => $chat->phone_key = substr((string) $chat->wa_id, -10));
+    }
+
+    /**
+     * Business chats only: a number saved in the phone's contacts (the owner's personal contacts) stays hidden
+     * unless it is in the CRM: a lead, a Meta lead or a client phone (last 10 digits).
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        $clientKeys = Client::whereNotNull('phone')->pluck('phone')->map(fn ($p) => MetaLead::phoneKey($p))->filter()->unique()->values();
+
+        return $query->where(fn ($q) => $q->where('is_phone_contact', false)
+            ->orWhereIn('phone_key', Lead::whereNotNull('phone_key')->select('phone_key'))
+            ->orWhereIn('phone_key', MetaLead::whereNotNull('phone_key')->select('phone_key'))
+            ->when($clientKeys->isNotEmpty(), fn ($q) => $q->orWhereIn('phone_key', $clientKeys)));
+    }
+
+    public function isVisible(): bool
+    {
+        return ! $this->is_phone_contact || static::visible()->whereKey($this->id)->exists();
     }
 
     public function messages(): HasMany

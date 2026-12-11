@@ -258,7 +258,7 @@ class WhatsApp
             $hadUnread = $chat->unread > 0;
             if (self::store($m, 'in', null, $chat->wa_id)) {
                 $chat->increment('unread');
-                if (! $hadUnread) { // one alert per waiting chat, not one per message
+                if (! $hadUnread && $chat->isVisible()) { // one alert per waiting chat, not one per message; none for personal contacts
                     Notify::send(self::team(), 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
                 }
             }
@@ -295,7 +295,7 @@ class WhatsApp
             $contact = $item['contact'] ?? [];
             if (($item['type'] ?? '') === 'contact' && ($item['action'] ?? 'add') !== 'remove' && ! empty($contact['phone_number'])) {
                 $chat = self::chat($contact['phone_number']);
-                $chat->update(['name' => $contact['full_name'] ?? $contact['first_name'] ?? $chat->name]); // phone's saved name wins
+                $chat->update(['name' => $contact['full_name'] ?? $contact['first_name'] ?? $chat->name, 'is_phone_contact' => true]); // phone's saved name wins; personal unless in the CRM
             }
         }
     }

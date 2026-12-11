@@ -29,7 +29,7 @@ class WhatsAppController extends Controller
         $digits = preg_replace('/\D+/', '', $q);
 
         return view('whatsapp.index', [
-            'chats' => WhatsAppChat::with('lastMessage.user:id,name')
+            'chats' => WhatsAppChat::visible()->with('lastMessage.user:id,name')
                 ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', '%'.$q.'%')
                     ->when(strlen($digits) >= 3, fn ($w) => $w->orWhere('wa_id', 'like', '%'.$digits.'%'))))
                 ->when(($filters['show'] ?? '') === 'unread', fn ($query) => $query->where('unread', '>', 0))
@@ -43,7 +43,7 @@ class WhatsAppController extends Controller
 
     public function show(Request $request, WhatsAppChat $chat): View
     {
-        $this->allow($request);
+        $this->allow($request, $chat);
         $chat->update(['unread' => 0]);
 
         return view('whatsapp.show', ['chat' => $chat, 'messages' => $this->recent($chat), 'templates' => $this->templates()]);
@@ -52,7 +52,7 @@ class WhatsAppController extends Controller
     /** The chat screen asks every few seconds; the list is sent again only when something changed */
     public function poll(Request $request, WhatsAppChat $chat): JsonResponse
     {
-        $this->allow($request);
+        $this->allow($request, $chat);
         $messages = $this->recent($chat);
         $sig = $messages->max('id').'-'.$messages->max('updated_at');
         if ($chat->unread) {
@@ -66,7 +66,7 @@ class WhatsAppController extends Controller
 
     public function send(Request $request, WhatsAppChat $chat): RedirectResponse
     {
-        $user = $this->allow($request);
+        $user = $this->allow($request, $chat);
         $data = $request->validate(['text' => ['nullable', 'string', 'max:4000', 'required_without:file'], 'file' => array_merge(['nullable'], self::FILE_RULES)]);
         try {
             $data['file'] ?? null
@@ -93,7 +93,7 @@ class WhatsAppController extends Controller
 
     private function sendTemplate(Request $request, ?WhatsAppChat $chat): RedirectResponse
     {
-        $user = $this->allow($request);
+        $user = $this->allow($request, $chat);
         $data = $request->validate([
             'number' => [$chat ? 'nullable' : 'required', 'string', 'max:25'],
             'name' => ['nullable', 'string', 'max:80'],
@@ -116,6 +116,7 @@ class WhatsAppController extends Controller
                 return back()->withInput()->withErrors(['number' => 'Type the number with country code, e.g. 98908 40101 or +971 50 123 4567.']);
             }
             $chat = WhatsAppChat::firstOrCreate(['wa_id' => $waId], ['name' => $data['name'] ?? null]);
+            $chat->is_phone_contact && $chat->update(['is_phone_contact' => false]); // the team chose to message this number: a business chat now
         }
         try {
             WhatsApp::sendTemplate($chat, $template, $params, $data['file'] ?? null, $user);
@@ -128,7 +129,7 @@ class WhatsAppController extends Controller
 
     public function media(Request $request, WhatsAppMessage $message): BinaryFileResponse
     {
-        $this->allow($request);
+        $this->allow($request, $message->chat);
         abort_unless($message->hasFile(), 404);
         try {
             $path = WhatsApp::mediaPath($message);
@@ -197,9 +198,11 @@ class WhatsAppController extends Controller
             .($same ? '' : ' Now put WHATSAPP_WABA_ID='.$link['waba_id'].' and WHATSAPP_PHONE_ID='.$link['phone_id'].' in the server .env.'));
     }
 
-    private function allow(Request $request): \App\Models\User
+    /** The inbox permission; a chat of a personal phone contact (not in the CRM) is not there for anyone */
+    private function allow(Request $request, ?WhatsAppChat $chat = null): \App\Models\User
     {
         abort_unless($request->user()->hasPermission(Permission::WhatsAppChat), 403);
+        abort_if($chat && ! $chat->isVisible(), 404);
 
         return $request->user();
     }

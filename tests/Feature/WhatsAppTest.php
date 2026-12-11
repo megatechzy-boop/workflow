@@ -152,6 +152,39 @@ class WhatsAppTest extends TestCase
         $this->assertSame('Hello from Mega Techzy', $chat->messages()->sole()->body);
     }
 
+    public function test_personal_phone_contacts_stay_hidden_unless_in_the_crm(): void
+    {
+        Http::fake(['*' => Http::response(['data' => []])]);
+        $this->hook([['field' => 'smb_app_state_sync', 'value' => ['state_sync' => [
+            ['type' => 'contact', 'action' => 'add', 'contact' => ['full_name' => 'Mom', 'phone_number' => '919811122233']],
+            ['type' => 'contact', 'action' => 'add', 'contact' => ['full_name' => 'Client Sharma', 'phone_number' => '919822233344']],
+            ['type' => 'contact', 'action' => 'add', 'contact' => ['full_name' => 'Lead Asha', 'phone_number' => '919833344455']],
+        ]]]])->assertOk();
+        \App\Models\Client::create(['name' => 'Sharma Yoga', 'phone' => '+91 98222-33344']);
+        \App\Models\Lead::create(['name' => 'Asha', 'phone' => '09833344455', 'channel' => 'manual']);
+
+        // a personal contact writes in: saved, but no alert, no badge, not listed, not openable
+        $this->hook([['field' => 'messages', 'value' => ['messaging_product' => 'whatsapp',
+            'messages' => [['from' => '919811122233', 'id' => 'wamid.mom', 'timestamp' => (string) time(), 'type' => 'text', 'text' => ['body' => 'Khana khaya?']]]]]])->assertOk();
+        $mom = WhatsAppChat::where('wa_id', '919811122233')->sole();
+        $this->assertTrue($mom->is_phone_contact);
+        $this->assertSame(0, $this->manager->notifications()->count());
+        // a new number that is not in the phone is a possible customer: shown and alerted
+        $this->hook([$this->incoming('wamid.new', 'Hi, price?')])->assertOk();
+        $this->assertSame(1, $this->manager->notifications()->count());
+
+        $this->actingAs($this->manager)->get(route('whatsapp.index'))->assertOk()
+            ->assertSee('Client Sharma')->assertSee('Lead Asha')->assertSee('Riya')->assertDontSee('Mom')->assertDontSee('Khana khaya');
+        $this->get(route('whatsapp.index', ['q' => 'Mom']))->assertDontSee('Khana khaya');
+        $this->get(route('whatsapp.show', $mom))->assertNotFound();
+        $this->get(route('whatsapp.poll', $mom))->assertNotFound();
+        $this->assertSame(1, collect(\App\Support\Navigation::items($this->manager))->firstWhere('label', 'WhatsApp')['badge']);
+
+        // made a lead later: the chat shows up
+        \App\Models\Lead::create(['name' => 'Mom enquiry', 'phone' => '9811122233', 'channel' => 'manual']);
+        $this->get(route('whatsapp.show', $mom))->assertOk()->assertSee('Khana khaya?');
+    }
+
     public function test_only_people_with_the_permission_see_the_inbox(): void
     {
         $chat = WhatsAppChat::create(['wa_id' => '919890840101']);

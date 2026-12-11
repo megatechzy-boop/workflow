@@ -166,6 +166,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   smb_app_state_sync (phone's contact names). Free text / PDF / photo only within 24 h of the customer's last message; otherwise
   (and for "New WhatsApp" to a number) an approved template, + PDF/photo when its header has one. "WhatsApp Web" button opens the
   chat in a scanned browser. One push per waiting chat to everyone with the permission. Settings > WhatsApp: "Connect webhook" (+ one-time history sync).
+  Personal contacts hidden: a number from the phone's contacts sync (`is_phone_contact`) shows in the inbox, search, badge and alerts only
+  when it is in the CRM (lead, Meta lead or client phone, last 10 digits; `WhatsAppChat::visible`); unknown numbers always show. "New WhatsApp" to it makes it a business chat.
   A number that is Offline in WhatsApp Manager (#133010 "Account not registered") is linked with "Link WhatsApp Business app number"
   (Embedded Signup, `featureType` whatsapp_business_app_onboarding, config `WHATSAPP_SIGNUP_CONFIG_ID`; Meta allows it only for a Tech Provider app):
   the code's business token subscribes the account and asks for contacts + history at once; the page then says which WABA / phone IDs go in the `.env`.
