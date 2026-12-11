@@ -319,7 +319,7 @@ class WhatsApp
         $chat = self::chat($customer);
         $type = $m['type'] ?? 'other';
         $media = $m[$type] ?? [];
-        $at = Carbon::createFromTimestamp((int) ($m['timestamp'] ?? time()));
+        $at = Carbon::createFromTimestamp((int) ($m['timestamp'] ?? time()), config('app.timezone')); // Meta's time is UTC; saved in India time like the rest
         $message = $chat->messages()->create([
             'wamid' => $m['id'], 'direction' => $direction, 'source' => $direction === 'out' ? ($source ?? 'phone') : 'app',
             'type' => in_array($type, ['text', 'image', 'document', 'audio', 'video', 'sticker', 'template'], true) ? $type : 'other',

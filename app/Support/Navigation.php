@@ -146,6 +146,7 @@ class Navigation
             $add('Settings', 'Review templates', 'admin.review-templates.index', 'star', 'admin.review-templates.*');
             $add('Settings', 'Problem log', 'admin.problems.index', 'clipboard', 'admin.problems.*', Problem::open()->count());
             $add('Settings', 'Storage', 'admin.storage.index', 'folder', 'admin.storage.*');
+            $add('Settings', 'Payments', 'admin.payments.index', 'banknotes', 'admin.payments.*');
         }
 
         // Section order (the Customer's Reports and Review QR join the top items)

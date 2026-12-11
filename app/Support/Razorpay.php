@@ -31,6 +31,21 @@ class Razorpay
         return str_starts_with((string) config('services.razorpay.key_id'), 'rzp_test_');
     }
 
+    /** Settings > Payments "Check keys": asks Razorpay for one order; null = the keys work, else the reason */
+    public static function check(): ?string
+    {
+        if (! self::ready()) {
+            return 'No keys in the server .env.';
+        }
+        try {
+            $response = self::api()->get(self::url('/orders'), ['count' => 1]);
+        } catch (\Throwable $e) {
+            return 'Razorpay could not be reached: '.$e->getMessage();
+        }
+
+        return $response->successful() ? null : ($response->json('error.description') ?? 'Razorpay said error '.$response->status());
+    }
+
     /** The client's "Pay online" link (no login needed; signed, so it cannot be guessed) */
     public static function payUrl(Invoice $invoice): ?string
     {

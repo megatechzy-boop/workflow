@@ -165,4 +165,9 @@ html.dark .bg-sky-50:not(.paper *) { background-color: rgb(14 165 233 / 0.12); }
 html.dark .bg-sky-100:not(.paper *) { background-color: rgb(14 165 233 / 0.2); }
 html.dark .border-sky-200:not(.paper *), html.dark .border-sky-300:not(.paper *) { border-color: rgb(14 165 233 / 0.35); }
 html.dark :is(.text-sky-700, .text-sky-800, .text-sky-900):not(.paper *) { color: rgb(125 211 252); }
-html.dark :is(.bg-purple-50, .bg-green-50, .bg-red-50, .bg-orange-50, .bg-yellow-50, .bg-blue-50, .bg-sky-50):not(.paper *) { color: rgb(var(--gray-900)); }
+html.dark .text-accent-600:not(.paper *) { color: rgb(251 191 36); } /* the logo amber is too dark to read on dark cards */
+html.dark .bg-amber-50:not(.paper *) { background-color: rgb(245 158 11 / 0.12); }
+html.dark .bg-amber-100:not(.paper *) { background-color: rgb(245 158 11 / 0.2); }
+html.dark .border-amber-200:not(.paper *), html.dark .border-amber-300:not(.paper *) { border-color: rgb(245 158 11 / 0.35); }
+html.dark :is(.text-amber-700, .text-amber-800, .text-amber-900):not(.paper *) { color: rgb(252 211 77); }
+html.dark :is(.bg-purple-50, .bg-green-50, .bg-red-50, .bg-orange-50, .bg-yellow-50, .bg-blue-50, .bg-sky-50, .bg-amber-50):not(.paper *) { color: rgb(var(--gray-900)); }

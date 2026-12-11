@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class WhatsAppTest extends TestCase
@@ -54,6 +55,24 @@ class WhatsAppTest extends TestCase
     public function test_unsigned_webhook_is_refused(): void
     {
         $this->postJson('/webhooks/whatsapp', ['entry' => []], ['X-Hub-Signature-256' => 'sha256=bad'])->assertForbidden();
+    }
+
+    public function test_message_time_is_shown_in_india_time(): void
+    {
+        config(['app.timezone' => 'Asia/Kolkata']);
+        date_default_timezone_set('Asia/Kolkata');
+        try {
+            $sent = Carbon::parse('2026-12-11 08:45:00', 'UTC'); // = 2:15 pm in India
+            $this->travelTo($sent->copy()->addMinute());
+            $this->hook([$this->incoming('wamid.t', 'Hello', $sent->timestamp)])->assertOk();
+
+            $chat = WhatsAppChat::sole();
+            $this->assertSame('02:15 PM', $chat->messages()->sole()->sent_at->format('h:i A'));
+            $this->assertTrue($chat->windowEndsAt()->equalTo($sent->copy()->addDay())); // full 24 hours, not 5½ less
+            $this->actingAs($this->manager)->get(route('whatsapp.index'))->assertSee('02:15 PM');
+        } finally {
+            date_default_timezone_set('UTC');
+        }
     }
 
     public function test_incoming_message_opens_the_window_once_and_alerts_the_team(): void

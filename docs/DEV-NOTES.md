@@ -51,6 +51,6 @@ Phone push locally: copy the three `VAPID_*` lines from the server `.env`
    is public). `INVOICE_START=324`, `RECEIPT_START=39` continue the old Refrens numbers.
    GST later: `BUSINESS_GSTIN` + `BUSINESS_GST_RATE=18`. PDF is made in the browser (html2canvas).
    Next: enquiry form (Leads) and per-client onboarding link inside the app (no passwords).
-4. Small: status badges in dark mode; carousel slide overflows on phone (content page).
+4. Done 2026-12-11: dark mode badges (amber + accent added); carousel on phone already fits (checked at 320 px).
 5. Later, only when asked: remove `vendor_old`,
    `vendor_prev_l12` and the old `workflow.megatechzy.com` folder; real logo file.

@@ -40,6 +40,7 @@ class RazorpayTest extends TestCase
             $path = parse_url($request->url(), PHP_URL_PATH);
 
             return match (true) {
+                $path === '/v1/orders' && $request->method() === 'GET' => Http::response(['count' => 0, 'items' => []]),
                 $path === '/v1/orders' => Http::response($this->orders['order_1'] = ['id' => 'order_1', 'amount' => $request['amount'], 'notes' => $request['notes']]),
                 str_starts_with($path, '/v1/orders/') => Http::response($this->orders[basename($path)] ?? [], isset($this->orders[basename($path)]) ? 200 : 404),
                 str_starts_with($path, '/v1/payments/') => Http::response($this->payments[basename($path)] ?? [], isset($this->payments[basename($path)]) ? 200 : 404),
@@ -113,6 +114,20 @@ class RazorpayTest extends TestCase
         config(['services.razorpay.key_id' => null]); // not set up: no buttons at all
         $this->bill->update(['sent_at' => now()]);
         $this->assertNull(Razorpay::payUrl($this->bill));
+    }
+
+    public function test_admin_sees_payments_settings_and_checks_the_keys(): void
+    {
+        config(['services.razorpay.key_secret' => 'zz-hidden-123', 'services.razorpay.webhook_secret' => 'zz-hidden-456']);
+        $this->actingAs($this->admin)->get(route('admin.payments.index'))->assertOk()
+            ->assertSee('Test mode')->assertSee('rzp_test_KEY')->assertDontSee('zz-hidden-123')->assertDontSee('zz-hidden-456')->assertSee('/webhooks/razorpay')->assertSee('No online payments yet');
+        $this->from(route('admin.payments.index'))->post(route('admin.payments.check'))->assertSessionHas('status');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v1/orders?count=1'));
+
+        config(['services.razorpay.key_id' => null]);
+        $this->get(route('admin.payments.index'))->assertSee('Off: no Razorpay keys');
+        $sales = User::factory()->create(['role' => Role::Manager]);
+        $this->actingAs($sales)->get(route('admin.payments.index'))->assertForbidden();
     }
 
     private function webhook(string $event, array $payment): \Illuminate\Testing\TestResponse

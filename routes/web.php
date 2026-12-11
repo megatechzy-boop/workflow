@@ -233,6 +233,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('mail-test', MailTestController::class)->name('mail.test');
     Route::get('problems', [ProblemController::class, 'index'])->name('problems.index');
     Route::get('storage', [\App\Http\Controllers\Admin\StorageController::class, 'index'])->name('storage.index');
+    Route::get('payments', [\App\Http\Controllers\Admin\PaymentSettingsController::class, 'index'])->name('payments.index');
+    Route::post('payments/check', [\App\Http\Controllers\Admin\PaymentSettingsController::class, 'check'])->middleware('throttle:10,1')->name('payments.check');
     Route::post('problems/{problem}/solve', [ProblemController::class, 'solve'])->name('problems.solve');
     Route::resource('packages', PackageController::class)->except('show');
     Route::get('meta', [MetaController::class, 'index'])->name('meta.index');
