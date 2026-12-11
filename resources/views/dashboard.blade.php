@@ -71,6 +71,9 @@
                                         <span class="ms-1 px-2 py-0.5 rounded-full text-xs {{ $badgeClass }}">{{ $badge }}</span>
                                     </span>
                                 </div>
+                                @if ($payUrl = App\Support\Razorpay::payUrl($bill))
+                                    <a href="{{ $payUrl }}" class="inline-flex mt-1 px-3 min-h-[36px] items-center rounded-xl bg-brand-600 text-white text-xs font-semibold">Pay ₹{{ number_format($bill->open()) }} online</a>
+                                @endif
                                 @foreach ($bill->payments as $payment)
                                     <a href="{{ route('my.receipt', $payment) }}" class="block text-xs text-brand-600 hover:underline mt-0.5">Receipt {{ $payment->number }} · ₹{{ number_format($payment->amount) }} · {{ $payment->date->format('d M') }}</a>
                                 @endforeach

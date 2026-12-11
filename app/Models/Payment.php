@@ -11,7 +11,7 @@ class Payment extends Model
 {
     public const METHODS = ['Account Transfer', 'UPI', 'Cash', 'Cheque'];
 
-    protected $fillable = ['invoice_id', 'number', 'date', 'method', 'deposited_to', 'amount'];
+    protected $fillable = ['invoice_id', 'number', 'date', 'method', 'deposited_to', 'amount', 'gateway_ref'];
 
     protected function casts(): array
     {

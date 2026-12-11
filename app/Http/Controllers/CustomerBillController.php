@@ -14,7 +14,8 @@ class CustomerBillController extends Controller
     {
         $this->authorizeClient($request, $invoice);
 
-        return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments']), 'backUrl' => route('dashboard')]);
+        return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments']), 'backUrl' => route('dashboard'),
+            'payUrl' => \App\Support\Razorpay::payUrl($invoice)]);
     }
 
     public function receipt(Request $request, Payment $payment): View

@@ -33,6 +33,14 @@ return [
     ],
 
     // WhatsApp Cloud API on the Mega Techzy number (coexistence with the WhatsApp Business app). Token = system user token, only in the server .env
+    // Razorpay online payments of bills (keys only in the server .env; rzp_test_ keys = test mode, no real money)
+    'razorpay' => [
+        'key_id' => env('RAZORPAY_KEY_ID'),
+        'key_secret' => env('RAZORPAY_KEY_SECRET'),
+        'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+        'api' => env('RAZORPAY_API_URL', 'https://api.razorpay.com/v1'), // a local demo may point it elsewhere
+    ],
+
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN'),
         'waba_id' => env('WHATSAPP_WABA_ID'),

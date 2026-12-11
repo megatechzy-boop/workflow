@@ -102,6 +102,10 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   still unpaid (no GST on those). The Admin is told, edits it (Edit bill: ad spend, extras, amounts) and sends it (Send / Send all /
   Save & send); only then the Customer sees it and is told, and the old bills become "Moved" (no payments or reminders there).
   `billing:reminders` at 10:00: 2 days before the due date, on it, then every 3 days overdue, + an Admin summary.
+  Pay online (Razorpay, `App\Support\Razorpay`, keys RAZORPAY_KEY_ID / _SECRET / _WEBHOOK_SECRET; rzp_test_ = test mode): a sent bill with money due
+  has a signed `/pay/{invoice}` link (no login): on the Customer's Home + bill, the Admin's bill page, the WhatsApp PDF caption. Order = amount due;
+  Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).
+  Card fee (Razorpay "Customer pays the fee") is on top and never counted. The account is shared with Youropd: only orders with notes.app = workflow count.
 - Assets per brand = 3 folders: Brand files (uploads; All / Photos / Videos tabs inside), Published videos, Published photos (the final version's files of Published posts,
   read from the posts, newest first, month filter, Download + Open post; reel covers left out). The Customer sees their own brand's.
 - Assets grid: videos show a picture and load only on Play (`x-video-tile`, `resources/js/video-tile.js`); no ffmpeg on the host, so the first

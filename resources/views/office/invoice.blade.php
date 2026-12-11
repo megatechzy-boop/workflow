@@ -5,6 +5,7 @@
     'backMonth' => $invoice->invoice_date,
     'backUrl' => $backUrl ?? null,
     'whatsappUrl' => $whatsappUrl ?? null,
+    'payUrl' => $payUrl ?? null,
 ])
 @section('title', 'Invoice '.$invoice->number)
 

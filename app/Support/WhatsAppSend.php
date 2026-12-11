@@ -86,7 +86,8 @@ class WhatsAppSend
         $amount = 'Rs. '.number_format((float) $doc->amount, 2);
 
         if ($chat->windowEndsAt()) {
-            WhatsApp::sendFile($chat, $pdf, ucfirst($kind).' '.$doc->number.' · '.$amount, $by);
+            $pay = $doc instanceof Invoice ? Razorpay::payUrl($doc) : null;
+            WhatsApp::sendFile($chat, $pdf, ucfirst($kind).' '.$doc->number.' · '.$amount.($pay ? "\nPay online (UPI free): ".$pay : ''), $by);
 
             return ucfirst($kind)." sent on WhatsApp to {$client->name}.";
         }

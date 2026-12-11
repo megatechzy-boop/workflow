@@ -76,7 +76,8 @@ class BillingController extends Controller
     public function show(Invoice $invoice): View
     {
         return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments', 'carriedTo']),
-            'whatsappUrl' => \App\Support\WhatsApp::ready() ? route('admin.billing.whatsapp', $invoice) : null]);
+            'whatsappUrl' => \App\Support\WhatsApp::ready() ? route('admin.billing.whatsapp', $invoice) : null,
+            'payUrl' => \App\Support\Razorpay::payUrl($invoice)]);
     }
 
     /** A bill not sent yet: change any line (ad spend, extras, package amount), dates; previous balances can be taken out */

@@ -52,6 +52,11 @@ Route::get('gbp/media/{post}', [GbpPostController::class, 'media'])->middleware(
 // WhatsApp Cloud API webhook (Meta signs each POST with the app secret)
 Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook');
 Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])->middleware('throttle:600,1');
+Route::post('webhooks/razorpay', [\App\Http\Controllers\PayController::class, 'webhook'])->middleware('throttle:600,1');
+// A bill's "Pay online" page for the client (signed link from the bill / WhatsApp, no login)
+Route::get('pay/{invoice}', [\App\Http\Controllers\PayController::class, 'show'])->middleware('signed')->name('pay.show');
+Route::post('pay/{invoice}/order', [\App\Http\Controllers\PayController::class, 'order'])->middleware(['signed', 'throttle:20,1'])->name('pay.order');
+Route::post('pay/{invoice}/done', [\App\Http\Controllers\PayController::class, 'done'])->middleware(['signed', 'throttle:20,1'])->name('pay.done');
 Route::post('webhooks/website-lead', [LeadController::class, 'website'])->middleware('throttle:30,1')->name('webhooks.website-lead');
 Route::get('enquiry', [LeadController::class, 'form'])->name('enquiry.form');
 Route::post('enquiry', [LeadController::class, 'submit'])->middleware('throttle:5,1')->name('enquiry.submit');
