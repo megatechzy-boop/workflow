@@ -9,6 +9,7 @@ use App\Support\WhatsApp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -158,6 +159,7 @@ class WhatsAppController extends Controller
 
         return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error,
             'webhook' => route('whatsapp.webhook'), 'hasVerifyToken' => (bool) config('services.whatsapp.verify_token'),
+            'appId' => config('services.meta.app_id'), 'signupConfig' => config('services.whatsapp.signup_config_id'),
             'chats' => WhatsAppChat::count(), 'lastIn' => WhatsAppMessage::where('direction', 'in')->max('sent_at')]);
     }
 
@@ -175,6 +177,24 @@ class WhatsAppController extends Controller
 
         return back()->with('status', 'Webhook subscribed.'.($sync
             ? ' Contacts sync: '.$sync['smb_app_state_sync'].'. Chat history: '.$sync['history'].' (it comes in over a few minutes).' : ''));
+    }
+
+    /** Embedded Signup finished in the browser: link the WhatsApp Business app number (coexistence) */
+    public function linked(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['code' => 'required|string|max:2000', 'waba_id' => 'required|regex:/^\d+$/', 'phone_id' => 'nullable|regex:/^\d+$/']);
+        try {
+            $link = WhatsApp::linkBusinessApp($data['code'], $data['waba_id'], $data['phone_id'] ?? null);
+        } catch (Throwable $e) {
+            return back()->withErrors(['whatsapp' => 'Meta said: '.$e->getMessage()]);
+        }
+        Log::info('WhatsApp Business app number linked', $link);
+
+        $same = $link['waba_id'] === (string) config('services.whatsapp.waba_id') && $link['phone_id'] === (string) config('services.whatsapp.phone_id');
+
+        return back()->with('status', 'Linked '.$link['number'].'. Contacts sync: '.$link['sync']['smb_app_state_sync']
+            .'. Chat history: '.$link['sync']['history'].' (it comes in over a few minutes).'
+            .($same ? '' : ' Now put WHATSAPP_WABA_ID='.$link['waba_id'].' and WHATSAPP_PHONE_ID='.$link['phone_id'].' in the server .env.'));
     }
 
     private function allow(Request $request): \App\Models\User

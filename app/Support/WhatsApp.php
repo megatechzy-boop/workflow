@@ -162,12 +162,38 @@ class WhatsApp
         self::fail(self::graph()->post(self::url('/'.config('services.whatsapp.waba_id').'/subscribed_apps')));
     }
 
+    /**
+     * Embedded Signup finished (the owner scanned the QR in the WhatsApp Business app): with the business token from
+     * its code, subscribe our app to that account and ask for contacts + chat history at once (Meta allows it only
+     * within 24 hours). Returns the account / number IDs so they can be checked against the .env.
+     *
+     * @return array{waba_id: string, phone_id: string, number: string, sync: array<string, string>}
+     */
+    public static function linkBusinessApp(string $code, string $wabaId, ?string $phoneId): array
+    {
+        $token = Http::timeout(60)->get(self::url('/oauth/access_token'), [
+            'client_id' => config('services.meta.app_id'), 'client_secret' => config('services.meta.app_secret'), 'code' => $code,
+        ]);
+        self::fail($token);
+        $http = Http::withToken((string) $token->json('access_token'))->timeout(60);
+
+        $numbers = $http->get(self::url('/'.$wabaId.'/phone_numbers?fields=id,display_phone_number'));
+        self::fail($numbers);
+        $number = collect($numbers->json('data') ?? [])->first(fn ($n) => ! $phoneId || ($n['id'] ?? '') === $phoneId)
+            ?? throw new RuntimeException('No number came back from Meta for this account.');
+
+        self::fail($http->post(self::url('/'.$wabaId.'/subscribed_apps')));
+
+        return ['waba_id' => $wabaId, 'phone_id' => (string) $number['id'], 'number' => (string) ($number['display_phone_number'] ?? ''),
+            'sync' => self::requestSync($http, (string) $number['id'])];
+    }
+
     /** Ask Meta for the phone's contacts and the last 6 months of chats (only within 24 hours of linking the number) */
-    public static function requestSync(): array
+    public static function requestSync(?\Illuminate\Http\Client\PendingRequest $http = null, ?string $phoneId = null): array
     {
         $done = [];
         foreach (['smb_app_state_sync', 'history'] as $type) {
-            $response = self::graph()->post(self::url('/'.config('services.whatsapp.phone_id').'/smb_app_data'),
+            $response = ($http ?? self::graph())->post(self::url('/'.($phoneId ?? config('services.whatsapp.phone_id')).'/smb_app_data'),
                 ['messaging_product' => 'whatsapp', 'sync_type' => $type]);
             $done[$type] = $response->successful() ? 'requested' : ($response->json('error.message') ?? 'failed');
         }

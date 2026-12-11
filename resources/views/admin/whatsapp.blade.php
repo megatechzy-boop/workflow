@@ -31,6 +31,58 @@
             </div>
 
             <div class="card p-4 space-y-2">
+                <h3 class="font-semibold text-gray-900">Link the WhatsApp Business app number</h3>
+                <p class="text-sm text-gray-700">For a number that is Offline in WhatsApp Manager: Meta opens a window, you type the number and follow Meta's steps
+                    in the WhatsApp Business app on the phone (it shows a QR code to scan with that app). The phone and WhatsApp Web keep working.
+                    Contacts and the last 6 months of chats are asked for at once.</p>
+                @if ($appId && $signupConfig)
+                    <form method="POST" action="{{ route('admin.whatsapp.linked') }}" id="wa-link-form">
+                        @csrf
+                        <input type="hidden" name="code"><input type="hidden" name="waba_id"><input type="hidden" name="phone_id">
+                        <button type="button" id="wa-link" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold min-h-[44px]">Link WhatsApp Business app number</button>
+                    </form>
+                    <script>
+                        (() => {
+                            let session = {};
+                            window.addEventListener('message', (e) => {
+                                if (!/(^|\.)facebook\.com$/.test(new URL(e.origin).hostname)) return;
+                                try {
+                                    const d = JSON.parse(e.data);
+                                    if (d.type === 'WA_EMBEDDED_SIGNUP' && String(d.event || '').startsWith('FINISH')) session = d.data || {};
+                                } catch (_) {}
+                            });
+                            window.fbAsyncInit = () => FB.init({ appId: @json((string) $appId), autoLogAppEvents: true, xfbml: false, version: 'v21.0' });
+                            const sdk = document.createElement('script');
+                            sdk.src = 'https://connect.facebook.net/en_US/sdk.js'; sdk.async = true; sdk.crossOrigin = 'anonymous';
+                            document.head.appendChild(sdk);
+
+                            document.getElementById('wa-link').addEventListener('click', () => {
+                                if (!window.FB) return appAlert('Facebook did not load yet. Wait a moment and try again.');
+                                FB.login((response) => {
+                                    const code = response.authResponse && response.authResponse.code;
+                                    if (!code) return appAlert('Not linked: the Meta window was closed before the end.');
+                                    let tries = 0; // Meta's "finished" message can come just after the login answer
+                                    const send = () => {
+                                        if (!session.waba_id && tries++ < 10) return setTimeout(send, 300);
+                                        if (!session.waba_id) return appAlert('Meta did not say which account was linked. Try again.');
+                                        const form = document.getElementById('wa-link-form');
+                                        form.code.value = code; form.waba_id.value = session.waba_id; form.phone_id.value = session.phone_number_id || '';
+                                        form.submit();
+                                    };
+                                    send();
+                                }, {
+                                    config_id: @json((string) $signupConfig), response_type: 'code', override_default_response_type: true,
+                                    extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+                                });
+                            });
+                        })();
+                    </script>
+                @else
+                    <p class="text-sm text-amber-700">Needs META_APP_ID and WHATSAPP_SIGNUP_CONFIG_ID in the server .env (Meta app &gt; Facebook Login for Business &gt; Configurations, "WhatsApp Embedded Signup").</p>
+                @endif
+            </div>
+
+            <div class="card p-4 space-y-2">
                 <h3 class="font-semibold text-gray-900">Webhook (Meta app &gt; WhatsApp &gt; Configuration)</h3>
                 <p class="text-sm text-gray-700">Callback URL: <code class="bg-gray-100 px-1 rounded break-all">{{ $webhook }}</code></p>
                 <p class="text-sm text-gray-700">Verify token: the WHATSAPP_VERIFY_TOKEN from the .env {{ $hasVerifyToken ? '(set)' : '(not set yet)' }}.</p>

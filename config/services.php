@@ -38,6 +38,7 @@ return [
         'waba_id' => env('WHATSAPP_WABA_ID'),
         'phone_id' => env('WHATSAPP_PHONE_ID'),
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'), // any long random text, also typed in the Meta webhook settings
+        'signup_config_id' => env('WHATSAPP_SIGNUP_CONFIG_ID'), // Login for Business configuration "WhatsApp Embedded Signup" (links the WhatsApp Business app number)
     ],
 
     // www.megatechzy.com contact form => CRM lead (server to server); same long random text in both sites' .env

@@ -181,4 +181,27 @@ class WhatsAppTest extends TestCase
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/smb_app_data') && $r['sync_type'] === 'history');
         $this->actingAs($this->manager)->get(route('admin.whatsapp.settings'))->assertForbidden();
     }
+
+    public function test_business_app_number_is_linked_with_the_signup_code(): void
+    {
+        config(['services.meta.app_id' => 'APP1', 'services.whatsapp.signup_config_id' => 'CFG1']);
+        Http::fake([
+            '*/oauth/access_token*' => Http::response(['access_token' => 'business-token']),
+            '*/222/phone_numbers*' => Http::response(['data' => [['id' => '333', 'display_phone_number' => '+91 96999 37169']]]),
+            '*/222/subscribed_apps' => Http::response(['success' => true]),
+            '*/333/smb_app_data' => Http::response(['success' => true]),
+            '*/PHONE1?fields=*' => Http::response(['display_phone_number' => '+91 96999 37169', 'verified_name' => 'Mega Techzy']),
+        ]);
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $this->actingAs($admin)->get(route('admin.whatsapp.settings'))->assertOk()->assertSee('Link WhatsApp Business app number')
+            ->assertSee('whatsapp_business_app_onboarding');
+
+        $this->from(route('admin.whatsapp.settings'))->post(route('admin.whatsapp.linked'), ['code' => 'abc', 'waba_id' => 'WABA-2'])
+            ->assertSessionHasErrors('waba_id'); // IDs are numbers only
+        $this->post(route('admin.whatsapp.linked'), ['code' => 'abc', 'waba_id' => '222'])
+            ->assertSessionHas('status', fn ($s) => str_contains($s, 'Linked +91 96999 37169') && str_contains($s, 'WHATSAPP_WABA_ID=222 and WHATSAPP_PHONE_ID=333'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/222/subscribed_apps') && $r->hasHeader('Authorization', 'Bearer business-token'));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/333/smb_app_data') && $r['sync_type'] === 'history');
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/oauth/access_token') && $r['code'] === 'abc' && $r['client_id'] === 'APP1');
+    }
 }

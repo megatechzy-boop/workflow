@@ -233,6 +233,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('meta/callback', [MetaController::class, 'callback'])->name('meta.callback');
     Route::get('whatsapp', [WhatsAppController::class, 'settings'])->name('whatsapp.settings');
     Route::post('whatsapp/connect', [WhatsAppController::class, 'connect'])->name('whatsapp.connect');
+    Route::post('whatsapp/linked', [WhatsAppController::class, 'linked'])->name('whatsapp.linked');
     Route::get('google', [GoogleController::class, 'index'])->name('google.index');
     Route::get('google/connect', [GoogleController::class, 'connect'])->name('google.connect');
     Route::post('google/refresh', [GoogleController::class, 'refresh'])->name('google.refresh');
