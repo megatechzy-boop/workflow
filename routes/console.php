@@ -27,6 +27,12 @@ Artisan::command('tasks:remind', function () {
 // Scheduled as callbacks (in the same PHP process): the host disables proc_open, which Schedule::command needs
 Schedule::call(fn () => Artisan::call('tasks:remind'))->name('tasks-remind')->dailyAt('09:00');
 
+// 9:30 am: the Admin gets the daily tasks missed on the last working day (none missed = no message)
+Artisan::command('daily-tasks:missed', function () {
+    $this->info(\App\Support\DailyTasks::sendMissedSummary().' person(s) missed daily tasks.');
+})->purpose('Tell the Admin which daily tasks were not ticked on the last working day');
+Schedule::call(fn () => Artisan::call('daily-tasks:missed'))->name('daily-tasks-missed')->dailyAt('09:30')->when(fn () => ! today()->isSunday());
+
 // Facebook / Instagram posts queued from approved content (Instagram videos need a few checks)
 Artisan::command('meta:publish', function () {
     $posts = MetaPost::whereIn('status', ['queued', 'processing'])

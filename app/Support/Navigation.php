@@ -128,6 +128,7 @@ class Navigation
         }
         if ($user->isAdmin()) {
             $add('Team', 'Attendance', 'admin.attendance.index', 'calendar', 'admin.attendance.*');
+            $add('Team', 'Daily tasks', 'admin.daily-tasks.index', 'check', 'admin.daily-tasks.*');
         }
         if ($user->isAdmin()) {
             $add('Accounts', 'Billing', 'admin.billing.index', 'report', 'admin.billing.*');

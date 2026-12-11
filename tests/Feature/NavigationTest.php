@@ -49,7 +49,7 @@ class NavigationTest extends TestCase
                 'Social Media' => ['Comments', 'Meta leads', 'Reviews', 'GBP Posts', 'Review QR'],
                 'Meta Ads' => ['Ads', 'Audiences', 'Pixel'],
             ],
-            'Team' => ['Leaderboard', 'Attendance'],
+            'Team' => ['Leaderboard', 'Attendance', 'Daily tasks'],
             'Accounts' => ['Billing', 'Packages', 'Salary', 'Expenses'],
             'Settings' => ['Users', 'Roles', 'Facebook / IG', 'Google Business', 'WhatsApp', 'Review templates', 'Problem log', 'Storage', 'Payments'],
         ], $this->menu($admin));

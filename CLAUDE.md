@@ -106,6 +106,10 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   has a signed `/pay/{invoice}` link (no login): on the Customer's Home + bill, the Admin's bill page, the WhatsApp PDF caption. Order = amount due;
   Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).
   Card fee (Razorpay "Customer pays the fee") is on top and never counted. The account is shared with Youropd: only orders with notes.app = workflow count.
+- Daily tasks (Team > Daily tasks, Admin only; `App\Support\DailyTasks`): the Admin gives an active SMM tasks (own text or the ready list,
+  "each brand" ones once per ticked brand) that repeat every day but Sunday from the day they are made. The SMM ticks them on Home
+  ("Today's checklist", optional note; Undo the same day; only today can be ticked); a past working day not ticked = Missed (shown on Home
+  and the Admin page, with the month's %). `daily-tasks:missed` at 09:30 tells the Admin the last working day's misses. Delete is soft.
 - Assets per brand = 3 folders: Brand files (uploads; All / Photos / Videos tabs inside), Published videos, Published photos (the final version's files of Published posts,
   read from the posts, newest first, month filter, Download + Open post; reel covers left out). The Customer sees their own brand's.
 - Assets grid: videos show a picture and load only on Play (`x-video-tile`, `resources/js/video-tile.js`); no ffmpeg on the host, so the first

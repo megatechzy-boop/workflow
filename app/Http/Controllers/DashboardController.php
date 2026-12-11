@@ -78,6 +78,9 @@ class DashboardController extends Controller
                 ? Invoice::with('payments', 'carriedTo')->where('client_id', $user->client_id)->whereNotNull('sent_at')->orderByDesc('invoice_date')->orderByDesc('id')->limit(12)->get()
                 : collect(),
             'todo' => $user->role === Role::Client ? [] : $this->todaysWork($user),
+            // Daily tasks from the Admin: today's to tick + what was missed on the last working day
+            'daily' => \App\Support\DailyTasks::day($user, today()),
+            'dailyMissed' => \App\Support\DailyTasks::day($user, \App\Support\DailyTasks::previousWorkingDay())->whereNull('check'),
             'week' => $planner ? $this->week($user) : null,
             'brands' => $planner ? $this->brandProgress($user) : [],
         ]);

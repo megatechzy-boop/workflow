@@ -167,6 +167,8 @@ Route::middleware('auth')->group(function () {
 
     Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.checkIn');
     Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.checkOut');
+    Route::post('daily-tasks/{dailyTask}/done', [\App\Http\Controllers\DailyTaskCheckController::class, 'store'])->name('daily-tasks.done');
+    Route::delete('daily-tasks/{dailyTask}/done', [\App\Http\Controllers\DailyTaskCheckController::class, 'destroy'])->name('daily-tasks.undo');
 
     Route::post('push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push.store');
     Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.destroy');
@@ -256,6 +258,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Module 7: office (Admin only)
     Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+    Route::get('daily-tasks', [\App\Http\Controllers\Admin\DailyTaskController::class, 'index'])->name('daily-tasks.index');
+    Route::post('daily-tasks', [\App\Http\Controllers\Admin\DailyTaskController::class, 'store'])->name('daily-tasks.store');
+    Route::post('daily-tasks/ready', [\App\Http\Controllers\Admin\DailyTaskController::class, 'storeReady'])->name('daily-tasks.ready');
+    Route::put('daily-tasks/{dailyTask}', [\App\Http\Controllers\Admin\DailyTaskController::class, 'update'])->name('daily-tasks.update');
+    Route::delete('daily-tasks/{dailyTask}', [\App\Http\Controllers\Admin\DailyTaskController::class, 'destroy'])->name('daily-tasks.destroy');
     Route::post('attendance', [AttendanceController::class, 'update'])->name('attendance.update');
     Route::get('salary', [SalaryController::class, 'index'])->name('salary.index');
     Route::put('salary/{user}', [SalaryController::class, 'setSalary'])->name('salary.set');

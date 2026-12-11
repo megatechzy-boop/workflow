@@ -113,6 +113,58 @@
                 </div>
             @endif
 
+            {{-- Daily tasks from the Admin: tick each one today --}}
+            @if ($daily->isNotEmpty() || $dailyMissed->isNotEmpty())
+                @php($dailyDone = $daily->whereNotNull('check')->count())
+                <section class="card overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                        <h3 class="font-semibold text-gray-900">Today's checklist</h3>
+                        @if ($daily->isNotEmpty())
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $dailyDone === $daily->count() ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700' }}">{{ $dailyDone }}/{{ $daily->count() }} done</span>
+                        @endif
+                    </div>
+                    @foreach ($daily as ['task' => $task, 'check' => $check])
+                        <div class="px-4 py-3 border-b border-gray-100 last:border-0" x-data="{ note: false }">
+                            <div class="flex items-start gap-3">
+                                @if ($check)
+                                    <form method="POST" action="{{ route('daily-tasks.undo', $task) }}" class="shrink-0">
+                                        @csrf @method('DELETE')
+                                        <button class="w-6 h-6 rounded-md bg-brand-600 text-white flex items-center justify-center" aria-label="Undo done" title="Undo"><x-icon name="tick" class="w-4 h-4" /></button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('daily-tasks.done', $task) }}" class="shrink-0">
+                                        @csrf
+                                        <button class="w-6 h-6 rounded-md border-2 border-gray-300 hover:border-brand-500" aria-label="Mark done"></button>
+                                    </form>
+                                @endif
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-sm {{ $check ? 'text-gray-400 line-through' : 'text-gray-900' }}">{{ $task->label() }}</div>
+                                    @if ($task->details)<div class="text-xs text-gray-500">{{ $task->details }}</div>@endif
+                                    @if ($check)
+                                        <div class="text-xs text-green-700">Done {{ $check->done_at->format('h:i A') }}{{ $check->note ? ' · '.$check->note : '' }}</div>
+                                    @else
+                                        <button type="button" class="text-xs text-brand-600 hover:underline" @click="note = !note" x-show="!note">Done with a note</button>
+                                        <form method="POST" action="{{ route('daily-tasks.done', $task) }}" class="mt-1 flex gap-2" x-show="note" x-cloak>
+                                            @csrf
+                                            <input name="note" maxlength="300" placeholder="Note or link" class="flex-1 min-w-0 border-gray-300 rounded-xl shadow-sm text-sm focus:border-brand-500 focus:ring-brand-500">
+                                            <button class="shrink-0 px-3 rounded-xl bg-brand-600 text-white text-sm font-semibold">Done</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                    @if ($dailyMissed->isNotEmpty())
+                        <div class="px-4 py-3 bg-red-50 text-sm">
+                            <div class="font-medium text-red-800">Missed on {{ App\Support\DailyTasks::previousWorkingDay()->format('D, d M') }}</div>
+                            <ul class="text-red-700 list-disc pl-5">
+                                @foreach ($dailyMissed as ['task' => $task])<li>{{ $task->label() }}</li>@endforeach
+                            </ul>
+                        </div>
+                    @endif
+                </section>
+            @endif
+
             {{-- 1. Today's work: what needs this person now --}}
             @if ($todo !== [] || ! auth()->user()->hasRole('client'))
                 <section class="card overflow-hidden">
