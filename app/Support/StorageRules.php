@@ -12,11 +12,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Keeps the server disk and R2's free 10 GB in check (decided with the owner):
- * - Customer uploads: not pinned = on R2 and deleted 60 days after upload (the Customer + team told 15 days before);
- *   pinned = on this server, kept. Team uploads (logo, brand kit, library) = on this server, never deleted.
+ * Keeps the server disk and the clouds' free 10 GB each in check (decided with the owner):
+ * - Customer uploads: not pinned = on Cloudflare R2 and deleted 60 days after upload (the Customer + team told 15 days before).
+ * - Team uploads (logo, brand kit, library) and pinned Customer uploads = on Backblaze B2, kept for good
+ *   (on this server while B2 has no keys).
  * - Posts: old versions' files (V1, V2 ...) go 7 days after the post is Published; the final files move to R2 and stay.
- * - R2 over 8.5 GB: Admins are told (nothing is deleted for that).
+ *   Files of posts still being worked on stay on this server (Meta publishing and file replacing need them here).
+ * - A cloud over 8.5 GB: Admins are told (nothing is deleted for that).
  */
 class StorageRules
 {
@@ -27,67 +29,95 @@ class StorageRules
 
     public const OLD_VERSIONS_DAYS = 7;
 
+    /** + "-r2" / "-b2": that cloud's moves wait after a failure */
     public const PAUSE_KEY = 'storage-offload-paused';
 
     public const PAUSE_MINUTES = 15;
 
+    public static function paused(string $cloud): bool
+    {
+        return Cache::has(self::PAUSE_KEY.'-'.$cloud);
+    }
+
+    public static function unpause(): void
+    {
+        foreach (FileStore::CLOUDS as $cloud) {
+            Cache::forget(self::PAUSE_KEY.'-'.$cloud);
+        }
+    }
+
+    /** Where a brand file belongs now */
+    public static function placeFor(Asset $asset): string
+    {
+        if (! $asset->pinned && $asset->fromCustomer()) {
+            return FileStore::r2Ready() ? FileStore::R2 : 'local';
+        }
+
+        return FileStore::b2Ready() ? FileStore::B2 : 'local';
+    }
+
     /**
-     * Move files between this server and R2 (storage:offload, every minute). Stops starting new files after $seconds
-     * (0 = no limit, for the first big move). Returns [moved to R2, moved back to this server, failed].
+     * Move files to where they belong (storage:offload, every minute). Stops starting new files after $seconds
+     * (0 = no limit, for the first big move). One failed move to a cloud (cloud down, wrong keys) stops that
+     * cloud's moves for 15 minutes, so the log does not fill up with the same error.
+     * Returns [moved to a cloud, moved back to this server, failed].
      */
     public static function offload(int $seconds = 45): array
     {
-        if (! FileStore::r2Ready() || Cache::has(self::PAUSE_KEY)) {
-            return [0, 0, 0];
-        }
         $until = $seconds > 0 ? microtime(true) + $seconds : INF;
         $up = $down = $failed = 0;
-        // One failed move (R2 down, wrong keys): stop and wait 15 minutes, so the log does not fill up with the same error
-        $timeLeft = function () use (&$failed, $until) {
-            return $failed === 0 && microtime(true) < $until;
+        $broken = []; // clouds that failed in this run
+        $usable = function (string $disk) use (&$broken): bool {
+            return $disk === 'local' || (FileStore::ready($disk) && ! self::paused($disk) && ! in_array($disk, $broken, true));
         };
-
-        $fromCustomer = fn ($q) => $q->where('role', Role::Client->value);
-        // Pinned files and team uploads on R2 come back to this server
-        $back = Asset::where('disk', FileStore::R2)->where(fn ($q) => $q->where('pinned', true)->orWhereDoesntHave('uploader', $fromCustomer));
-        foreach ($back->lazyById(50) as $asset) {
-            if (! $timeLeft()) {
-                break;
-            }
-            $moved = FileStore::move($asset, 'local');
-            $moved ? $down++ : ($moved === false ? $failed++ : null);
-        }
-        // Customer uploads not pinned: to R2 (a few minutes after upload)
-        $toR2 = Asset::where('pinned', false)->where('disk', 'local')->whereHas('uploader', $fromCustomer)->where('created_at', '<', now()->subMinutes(10));
-        foreach ($toR2->lazyById(50) as $asset) {
-            if (! $timeLeft()) {
-                break;
-            }
-            $moved = FileStore::move($asset, FileStore::R2);
-            $moved ? $up++ : ($moved === false ? $failed++ : null);
-        }
-        // Published posts' final files: to R2 a day after going live
-        $final = ContentMedia::query()->select('content_media.*')
-            ->join('content_versions as versions', 'versions.id', '=', 'content_media.content_version_id')
-            ->join('contents', fn ($j) => $j->on('contents.id', '=', 'versions.content_id')->on('versions.number', '=', 'contents.current_version'))
-            ->where('contents.status', ContentStatus::Published->value)
-            ->where('contents.published_at', '<', now()->subHours(self::OFFLOAD_AFTER_PUBLISH_HOURS))
-            ->where('content_media.disk', 'local');
-        foreach ($final->lazyById(50, 'content_media.id', 'id') as $media) {
-            if (! $timeLeft()) {
-                break;
-            }
-            $moved = FileStore::move($media, FileStore::R2);
+        $move = function ($file, string $to) use (&$up, &$down, &$failed, &$broken): ?bool {
+            $from = FileStore::name($file->disk);
+            $moved = FileStore::move($file, $to);
             if ($moved) {
-                $up++;
-                Storage::disk('local')->delete($media->path.'.jpg'); // the JPEG copy for Instagram is not needed any more
+                $to === 'local' ? $down++ : $up++;
             } elseif ($moved === false) {
                 $failed++;
+                // the cloud that did not answer: the target, or the source when a file comes back
+                $broken[] = $to === 'local' ? $from : $to;
+            }
+
+            return $moved;
+        };
+
+        // Brand files not where they belong (new uploads wait 10 minutes on this server first)
+        $candidates = Asset::with('uploader')
+            ->where(fn ($q) => $q->where('disk', '!=', 'local')->orWhere('created_at', '<', now()->subMinutes(10)));
+        foreach ($candidates->lazyById(100) as $asset) {
+            if (microtime(true) >= $until) {
+                break;
+            }
+            $from = FileStore::name($asset->disk);
+            $to = self::placeFor($asset);
+            if ($from !== $to && $usable($from) && $usable($to)) {
+                $move($asset, $to);
             }
         }
 
-        if ($failed) {
-            Cache::put(self::PAUSE_KEY, true, now()->addMinutes(self::PAUSE_MINUTES));
+        // Published posts' final files: to R2 a day after going live
+        if ($usable(FileStore::R2)) {
+            $final = ContentMedia::query()->select('content_media.*')
+                ->join('content_versions as versions', 'versions.id', '=', 'content_media.content_version_id')
+                ->join('contents', fn ($j) => $j->on('contents.id', '=', 'versions.content_id')->on('versions.number', '=', 'contents.current_version'))
+                ->where('contents.status', ContentStatus::Published->value)
+                ->where('contents.published_at', '<', now()->subHours(self::OFFLOAD_AFTER_PUBLISH_HOURS))
+                ->where('content_media.disk', 'local');
+            foreach ($final->lazyById(50, 'content_media.id', 'id') as $media) {
+                if (microtime(true) >= $until || ! $usable(FileStore::R2)) {
+                    break;
+                }
+                if ($move($media, FileStore::R2)) {
+                    Storage::disk('local')->delete($media->path.'.jpg'); // the JPEG copy for Instagram is not needed any more
+                }
+            }
+        }
+
+        foreach (array_unique($broken) as $cloud) {
+            Cache::put(self::PAUSE_KEY.'-'.$cloud, true, now()->addMinutes(self::PAUSE_MINUTES));
         }
 
         return [$up, $down, $failed];
@@ -101,7 +131,8 @@ class StorageRules
             'brand_files_deleted' => self::deleteExpiredBrandFiles(),
             'old_version_files_deleted' => self::deleteOldVersions(),
             'tmp_deleted' => self::clearTmp(),
-            'r2_alert' => self::r2Alert(),
+            'r2_alert' => self::cloudAlert(FileStore::R2),
+            'b2_alert' => self::cloudAlert(FileStore::B2),
         ];
     }
 
@@ -170,25 +201,26 @@ class StorageRules
         return count($old);
     }
 
-    /** R2 over 8.5 GB: Admins get a bell (once a week while it stays over) */
-    private static function r2Alert(): bool
+    /** A cloud over 8.5 GB: Admins get a bell (once a week while it stays over) */
+    private static function cloudAlert(string $cloud): bool
     {
-        if (! FileStore::r2Ready()) {
+        if (! FileStore::ready($cloud)) {
             return false;
         }
         try {
-            $bytes = FileStore::r2Bytes();
+            $bytes = FileStore::bytes($cloud);
         } catch (\Throwable $e) {
             report($e);
 
             return false;
         }
-        if ($bytes < self::R2_ALERT_BYTES || ! Cache::add('r2-storage-alert', true, now()->addDays(7))) {
+        if ($bytes < self::R2_ALERT_BYTES || ! Cache::add("$cloud-storage-alert", true, now()->addDays(7))) {
             return false;
         }
+        $name = FileStore::NAMES[$cloud];
         Notify::send(User::where('role', Role::Admin)->get(), 'Cloud storage almost full',
-            'Cloudflare R2 has '.round($bytes / 1024 ** 3, 1).' GB of the free 10 GB. Above 10 GB it costs about $0.015 per GB a month. Delete files you do not need, or add Backblaze B2.',
-            route('assets.index'));
+            "$name has ".round($bytes / 1024 ** 3, 1).' GB of the free 10 GB. Above 10 GB it costs a little per GB each month (Settings > Storage). Delete files you do not need.',
+            route('admin.storage.index'));
 
         return true;
     }

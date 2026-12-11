@@ -139,7 +139,7 @@ class MetaController extends Controller
     /** Meta downloads the image / video from this short-lived signed link (no login) */
     public function media(ContentMedia $media): \Symfony\Component\HttpFoundation\Response
     {
-        if ($media->disk === \App\Support\FileStore::R2) { // a published post's file already moved to R2: Meta follows the link
+        if (\App\Support\FileStore::name($media->disk) !== 'local') { // a published post's file already moved to a cloud: Meta follows the link
             return \App\Support\FileStore::respond($media->disk, $media->path);
         }
         $disk = Storage::disk('local');

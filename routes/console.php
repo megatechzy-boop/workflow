@@ -94,19 +94,18 @@ Artisan::command('billing:reminders', function () {
 })->purpose('Remind Customers about unpaid bills');
 Schedule::call(fn () => Artisan::call('billing:reminders'))->name('billing-reminders')->dailyAt('10:00');
 
-// Cloudflare R2 (App\Support\StorageRules): brand files not pinned + published posts' final files move there from this server;
-// pinned files come back. Every minute, at most ~45 s of moving per run; --seconds=0 for the first big move.
+// Cloudflare R2 / Backblaze B2 (rules in App\Support\StorageRules): files move from this server to where they belong. Every minute, at most ~45 s of moving per run; --seconds=0 for the first big move.
 Artisan::command('storage:offload {--seconds=45}', function () {
-    if (! App\Support\FileStore::r2Ready()) {
-        return $this->info('R2 keys are not in the .env: nothing moved.');
+    if (! App\Support\FileStore::r2Ready() && ! App\Support\FileStore::b2Ready()) {
+        return $this->info('R2 / B2 keys are not in the .env: nothing moved.');
     }
-    Illuminate\Support\Facades\Cache::forget(App\Support\StorageRules::PAUSE_KEY); // run by hand: try now
+    App\Support\StorageRules::unpause(); // run by hand: try now
     [$up, $down, $failed] = App\Support\StorageRules::offload((int) $this->option('seconds'));
     if ($failed) {
         $this->error('Stopped at the first failed file; the every-minute job waits '.App\Support\StorageRules::PAUSE_MINUTES.' minutes. Reason: Settings > Problem log or storage/logs.');
     }
-    $this->info("$up file(s) moved to R2, $down back to this server, $failed failed.");
-})->purpose('Move brand files and published posts\' files to Cloudflare R2');
+    $this->info("$up file(s) moved to the cloud, $down back to this server, $failed failed.");
+})->purpose('Move brand files and published posts\' files to Cloudflare R2 / Backblaze B2');
 
 // Brand files not pinned: deleted 60 days after upload (told 15 days before); posts' old versions 7 days after Published; R2 alert
 Artisan::command('storage:cleanup', function () {

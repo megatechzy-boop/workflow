@@ -166,7 +166,7 @@ class R2StorageTest extends TestCase
 
         $this->assertSame([0, 0, 0], StorageRules::offload(0));
         $this->assertSame('local', $raw->fresh()->disk);
-        $this->artisan('storage:offload')->expectsOutput('R2 keys are not in the .env: nothing moved.')->assertSuccessful();
+        $this->artisan('storage:offload')->expectsOutput('R2 / B2 keys are not in the .env: nothing moved.')->assertSuccessful();
     }
 
     public function test_a_file_on_r2_opens_through_a_signed_r2_link(): void
@@ -273,5 +273,62 @@ class R2StorageTest extends TestCase
 
         $this->actingAs($this->smm)->get(route('admin.storage.index'))->assertForbidden();
         $this->actingAs($this->customer)->get(route('admin.storage.index'))->assertForbidden();
+    }
+
+    private function withB2(): void
+    {
+        config(['filesystems.disks.b2' => array_merge(config('filesystems.disks.b2'), ['key' => 'k', 'secret' => 's', 'bucket' => 'lib', 'endpoint' => 'https://b2.test'])]);
+        Storage::fake('b2');
+        Storage::disk('b2')->buildTemporaryUrlsUsing(fn ($path) => 'https://b2.test/signed/'.$path);
+    }
+
+    public function test_with_b2_team_uploads_and_pinned_files_go_there_and_follow_pin_changes(): void
+    {
+        $this->withB2();
+        $logo = $this->asset('logo.png', ['uploaded_by' => $this->smm->id]);
+        $kept = $this->asset('kept.jpg', ['pinned' => true, 'delete_after' => null]);
+        $raw = $this->asset('raw.mp4');
+
+        $this->assertSame([3, 0, 0], StorageRules::offload(0));
+        $this->assertSame(['b2', 'b2', 'r2'], [$logo->fresh()->disk, $kept->fresh()->disk, $raw->fresh()->disk]);
+        Storage::disk('b2')->assertExists($logo->path);
+        Storage::disk('local')->assertMissing($logo->path);
+
+        // unpin: B2 -> R2 (and 60 days again); pin: R2 -> B2
+        $this->actingAs($this->smm)->post(route('assets.pin', $kept));
+        $this->post(route('assets.pin', $raw));
+        $this->assertSame([2, 0, 0], StorageRules::offload(0));
+        $this->assertSame(['r2', 'b2'], [$kept->fresh()->disk, $raw->fresh()->disk]);
+        Storage::disk('r2')->assertExists($kept->path);
+        Storage::disk('b2')->assertMissing($kept->path);
+
+        $this->get(route('assets.download', $logo))->assertRedirect('https://b2.test/signed/'.$logo->path);
+        $this->assertSame([0, 0, 0], StorageRules::offload(0)); // all in place
+    }
+
+    public function test_a_broken_b2_does_not_stop_r2(): void
+    {
+        $this->withB2();
+        $logo = $this->asset('logo.png', ['uploaded_by' => $this->smm->id]);
+        $raw = $this->asset('raw.mp4');
+        $b2 = \Mockery::mock(Storage::disk('b2'))->makePartial();
+        $b2->shouldReceive('writeStream')->andThrow(new \RuntimeException('B2 down'));
+        Storage::set('b2', $b2);
+
+        $this->assertSame([1, 0, 1], StorageRules::offload(0));
+        $this->assertSame(['local', 'r2'], [$logo->fresh()->disk, $raw->fresh()->disk]);
+        $this->assertTrue(StorageRules::paused('b2'));
+        $this->assertFalse(StorageRules::paused('r2'));
+    }
+
+    public function test_storage_page_shows_b2(): void
+    {
+        $this->withB2();
+        $this->asset('logo.png', ['uploaded_by' => $this->smm->id]);
+        StorageRules::offload(0);
+
+        $this->actingAs(User::factory()->create(['role' => Role::Admin]))->get(route('admin.storage.index'))->assertOk()
+            ->assertSeeInOrder(['Cloudflare R2', 'Backblaze B2', 'of 10.00 GB free', 'This server'])
+            ->assertSeeInOrder(['Team uploads', '0', '0', '1']); // server, R2, B2
     }
 }

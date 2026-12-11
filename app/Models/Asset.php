@@ -13,7 +13,7 @@ class Asset extends Model
     protected $fillable = ['client_id', 'calendar_item_id', 'uploaded_by', 'path', 'original_name', 'mime', 'size'];
 
     /** A Customer's upload that is not pinned is deleted this many days after upload (its people are told 15 days before).
-     *  Team uploads (logo, brand kit, library) stay on this server and are never deleted. */
+     *  Team uploads (logo, brand kit, library) and pinned files go to Backblaze B2 and are never deleted. */
     public const KEEP_DAYS = 60;
 
     public const NOTICE_DAYS = 15;
@@ -25,7 +25,7 @@ class Asset extends Model
         return ['pinned' => 'boolean', 'delete_after' => 'datetime', 'delete_notice_at' => 'datetime'];
     }
 
-    /** Uploaded by a Customer: goes to R2 and is deleted after 60 days unless pinned */
+    /** Uploaded by a Customer: goes to R2 and is deleted after 60 days unless pinned (StorageRules) */
     public function fromCustomer(): bool
     {
         return $this->uploader?->role === Role::Client;
