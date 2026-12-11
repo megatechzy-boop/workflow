@@ -51,7 +51,7 @@ class NavigationTest extends TestCase
             ],
             'Team' => ['Leaderboard', 'Attendance'],
             'Accounts' => ['Billing', 'Packages', 'Salary', 'Expenses'],
-            'Settings' => ['Users', 'Roles', 'Facebook / IG', 'Google Business', 'WhatsApp', 'Review templates', 'Problem log'],
+            'Settings' => ['Users', 'Roles', 'Facebook / IG', 'Google Business', 'WhatsApp', 'Review templates', 'Problem log', 'Storage'],
         ], $this->menu($admin));
         $this->assertSame(['Home', 'Approvals', 'WhatsApp', 'Chat'], $this->tabs($admin));
 

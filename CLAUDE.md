@@ -112,7 +112,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   R2 link. Team uploads (logo, brand kit, library) stay on the server, never deleted. Customer uploads: "Pin" (team) = kept on the server; not pinned = deleted 60 days after upload
   (`delete_after`), the Customer + brand team told 15 days before (never deleted without that notice). Old versions (V1, V2…) of a post go
   7 days after it is Published; final files are never deleted. `storage:cleanup` at 03:45 (+ Admin bell when R2 passes 8.5 GB, weekly).
-  No R2 keys in the `.env` = nothing moves. Backblaze B2 only if R2 fills up.
+  No R2 keys in the `.env` = nothing moves. Settings > Storage (Admin): R2 / server size, files per place, what moves or goes next. Backblaze B2 only if R2 fills up.
 - Assets: "Rename" on each file (uploader, Admin or any team member of the brand; a Customer only their own files); the extension stays.
 - Public forms (no login): `/enquiry` → Leads (Clients permission; "Won" makes the client);
   `/onboarding/{token}` per client → client brief (Clients or Calendars permission). Never ask for passwords.

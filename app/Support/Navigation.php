@@ -145,6 +145,7 @@ class Navigation
             $add('Settings', 'WhatsApp', 'admin.whatsapp.settings', 'phone', 'admin.whatsapp.*');
             $add('Settings', 'Review templates', 'admin.review-templates.index', 'star', 'admin.review-templates.*');
             $add('Settings', 'Problem log', 'admin.problems.index', 'clipboard', 'admin.problems.*', Problem::open()->count());
+            $add('Settings', 'Storage', 'admin.storage.index', 'folder', 'admin.storage.*');
         }
 
         // Section order (the Customer's Reports and Review QR join the top items)

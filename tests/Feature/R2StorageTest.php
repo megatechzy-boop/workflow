@@ -257,4 +257,21 @@ class R2StorageTest extends TestCase
 
         $this->actingAs($this->smm)->get(route('contents.downloadAll', $content))->assertOk()->assertDownload();
     }
+
+    public function test_admin_storage_page_shows_where_files_are(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $this->asset('raw.mp4');                                          // Customer upload: to R2
+        $this->asset('logo.png', ['uploaded_by' => $this->smm->id]);      // team upload: stays
+        $this->asset('old.jpg', ['delete_after' => now()->addDays(5)]);   // deleted soon
+        StorageRules::offload(0);
+
+        $page = $this->actingAs($admin)->get(route('admin.storage.index'))->assertOk();
+        $page->assertSeeInOrder(['Cloudflare R2', 'of 10.00 GB free', 'This server'])
+            ->assertSeeInOrder(['Customer uploads', '0', '2', 'Team uploads', '1', '0'])
+            ->assertSee('1 Customer upload(s) deleted in the next 15 days:')->assertSee('Acme');
+
+        $this->actingAs($this->smm)->get(route('admin.storage.index'))->assertForbidden();
+        $this->actingAs($this->customer)->get(route('admin.storage.index'))->assertForbidden();
+    }
 }

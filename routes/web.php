@@ -225,6 +225,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::put('roles', [RoleController::class, 'update'])->name('roles.update');
     Route::post('mail-test', MailTestController::class)->name('mail.test');
     Route::get('problems', [ProblemController::class, 'index'])->name('problems.index');
+    Route::get('storage', [\App\Http\Controllers\Admin\StorageController::class, 'index'])->name('storage.index');
     Route::post('problems/{problem}/solve', [ProblemController::class, 'solve'])->name('problems.solve');
     Route::resource('packages', PackageController::class)->except('show');
     Route::get('meta', [MetaController::class, 'index'])->name('meta.index');

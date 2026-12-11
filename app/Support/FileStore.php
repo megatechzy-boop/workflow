@@ -140,13 +140,34 @@ class FileStore
     /** Bytes stored on R2 (one list call per 1,000 files) */
     public static function r2Bytes(): int
     {
-        $total = 0;
-        foreach (Storage::disk(self::R2)->listContents('', true) as $item) {
-            if ($item->isFile()) {
-                $total += (int) $item->fileSize();
+        return array_sum(array_column(self::usage(self::R2), 'bytes'));
+    }
+
+    /** Files and bytes per top folder (assets, contents ...) on a disk: ['assets' => ['files' => 6, 'bytes' => 123], ...] */
+    public static function usage(string $disk): array
+    {
+        $out = [];
+        $add = function (string $path, int $bytes) use (&$out) {
+            $top = str_contains($path, '/') ? strstr($path, '/', true) : '';
+            $out[$top] ??= ['files' => 0, 'bytes' => 0];
+            $out[$top]['files']++;
+            $out[$top]['bytes'] += $bytes;
+        };
+        if ($disk === self::R2) {
+            foreach (Storage::disk(self::R2)->listContents('', true) as $item) {
+                if ($item->isFile()) {
+                    $add($item->path(), (int) $item->fileSize());
+                }
+            }
+        } else {
+            $local = Storage::disk('local');
+            foreach (['assets', 'contents'] as $folder) { // the big ones; chat, thumbs, GBP images are small
+                foreach ($local->allFiles($folder) as $path) {
+                    $add($path, (int) $local->size($path));
+                }
             }
         }
 
-        return $total;
+        return $out;
     }
 }
