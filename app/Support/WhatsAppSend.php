@@ -10,10 +10,12 @@ use App\Models\User;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppMessage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Throwable;
 
-/** The app's own WhatsApp sends from the company number: lead welcome, follow-up reminder, invoice / receipt PDF */
+/** The app's own WhatsApp sends from the company number: lead welcome, follow-up reminder, invoice / receipt PDF, payment reminder */
 class WhatsAppSend
 {
     /** The chat of this phone number (made if new); a number the team writes to is a business chat, not a personal contact */
@@ -96,6 +98,44 @@ class WhatsAppSend
         WhatsApp::sendTemplate($chat, $template, [$client->name, $kind, $doc->number, $amount], $pdf, $by);
 
         return ucfirst($kind)." sent on WhatsApp to {$client->name}.";
+    }
+
+    /**
+     * Daily payment reminders (Billing::remind picks the bills and the days): the template to each client's phone, at most
+     * once a day per bill. Returns the line for the Admin's summary; null while WhatsApp or the template is not ready.
+     *
+     * @param  Collection<int, Invoice>  $bills
+     */
+    public static function paymentReminders(Collection $bills): ?string
+    {
+        if ($bills->isEmpty() || ! WhatsApp::ready() || ! ($template = WhatsAppTemplates::approved(WhatsAppTemplates::PAYMENT))) {
+            return null;
+        }
+        $sent = 0;
+        $failed = [];
+        foreach ($bills as $bill) {
+            $key = "payment-reminder-{$bill->id}-".today()->toDateString();
+            if (! Cache::add($key, true, now()->endOfDay())) {
+                continue; // the command was run again today
+            }
+            try {
+                throw_unless($bill->client->phone, RuntimeException::class, 'no phone number');
+                $late = (int) $bill->due_date->diffInDays(today(), false);
+                $due = $bill->due_date->format('d M Y').match (true) {
+                    $late < 0 => '',
+                    $late === 0 => ' (today)',
+                    default => ' ('.$late.' '.str('day')->plural($late).' overdue)',
+                };
+                WhatsApp::sendTemplate(self::chatFor($bill->client->phone, $bill->client->name), $template,
+                    [$bill->client->name, $bill->number, 'Rs. '.number_format($bill->due()), $due], null, null);
+                $sent++;
+            } catch (Throwable $e) {
+                Cache::forget($key);
+                $failed[] = $bill->client->name.' ('.rtrim($e->getMessage(), '.').')';
+            }
+        }
+
+        return "WhatsApp: $sent sent".($failed ? ', not sent: '.implode(', ', $failed) : '').'.';
     }
 
     private static function firstName(string $name): string

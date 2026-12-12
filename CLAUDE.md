@@ -102,6 +102,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   still unpaid (no GST on those). The Admin is told, edits it (Edit bill: ad spend, extras, amounts) and sends it (Send / Send all /
   Save & send); only then the Customer sees it and is told, and the old bills become "Moved" (no payments or reminders there).
   `billing:reminders` at 10:00: 2 days before the due date, on it, then every 3 days overdue, + an Admin summary.
+  The same days on WhatsApp to the client's phone once Meta has approved `payment_reminder` (`WhatsAppSend::paymentReminders`).
   Pay online (Razorpay, `App\Support\Razorpay`, keys RAZORPAY_KEY_ID / _SECRET / _WEBHOOK_SECRET; rzp_test_ = test mode): a sent bill with money due
   has a signed `/pay/{invoice}` link (no login): on the Customer's Home + bill, the Admin's bill page, the WhatsApp PDF caption. Order = amount due;
   Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).

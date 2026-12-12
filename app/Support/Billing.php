@@ -113,7 +113,7 @@ class Billing
             route('my.invoice', $invoice));
     }
 
-    /** Daily: reminders for sent, unpaid bills (not moved ones); returns how many bills got one */
+    /** Daily: reminders (bell, push, email + WhatsApp) for sent, unpaid bills (not moved ones); returns how many bills got one */
     public static function remind(): int
     {
         $today = today();
@@ -138,10 +138,11 @@ class Billing
         }
 
         if ($bills->isNotEmpty()) {
+            $whatsapp = WhatsAppSend::paymentReminders($bills);
             $overdue = $bills->filter(fn (Invoice $i) => $i->due_date->lt($today));
             Notify::send(User::where('role', Role::Admin)->get(), 'Payment reminders sent',
                 $bills->count().' '.str('bill')->plural($bills->count()).', ₹'.number_format($bills->sum(fn ($i) => $i->due())).' to receive'
-                .($overdue->isNotEmpty() ? '; '.$overdue->count().' overdue: '.$overdue->map(fn ($i) => $i->client->name)->implode(', ') : '').'.',
+                .($overdue->isNotEmpty() ? '; '.$overdue->count().' overdue: '.$overdue->map(fn ($i) => $i->client->name)->implode(', ') : '').'.'.($whatsapp ? ' '.$whatsapp : ''),
                 route('admin.billing.index'));
         }
 

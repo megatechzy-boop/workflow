@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * WhatsApp message templates, made and sent for review from Settings > WhatsApp (Meta reviews them, usually in minutes).
- * The app's own sends use the three READY templates by name; they are worded as Utility (no offer, no link) so Meta
+ * The app's own sends use the READY templates by name; they are worded as Utility (no offer, no link) so Meta
  * charges the low Utility price, but Meta decides the category and may make one Marketing.
  */
 class WhatsAppTemplates
@@ -17,6 +17,8 @@ class WhatsAppTemplates
     public const REMINDER = 'follow_up_reminder';
 
     public const BILL = 'bill_document';
+
+    public const PAYMENT = 'payment_reminder';
 
     /** @return array<string, array{label: string, category: string, header: ?string, body: string, examples: array<int, string>}> */
     public static function ready(): array
@@ -33,6 +35,9 @@ class WhatsAppTemplates
             self::BILL => ['label' => 'Invoice / receipt PDF', 'category' => 'UTILITY', 'header' => 'DOCUMENT',
                 'body' => "Hi {{1}}, please find attached your {{2}} no. {{3}} from {$biz} for {{4}}. Reply here if you have any question.",
                 'examples' => ['Sunrise Yoga', 'invoice', 'A00324', 'Rs. 15,000']],
+            self::PAYMENT => ['label' => 'Payment reminder', 'category' => 'UTILITY', 'header' => null,
+                'body' => "Hi {{1}}, this is a reminder that invoice {{2}} from {$biz} for {{3}} is due on {{4}}. If you have already paid, please ignore this message. Reply here if you have any question.",
+                'examples' => ['Sunrise Yoga', 'A00324', 'Rs. 15,000', '15 Dec 2026']],
         ];
     }
 

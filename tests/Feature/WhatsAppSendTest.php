@@ -68,7 +68,7 @@ class WhatsAppSendTest extends TestCase
 
         $made = collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/WABA1/message_templates'))->values();
-        $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document'], $made->map(fn ($r) => $r['name'])->all());
+        $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document', 'payment_reminder'], $made->map(fn ($r) => $r['name'])->all());
         $this->assertSame(['UTILITY'], $made->pluck('category')->unique()->values()->all());
         $this->assertSame('sample-handle', $made[2]['components'][0]['example']['header_handle'][0]);
         $sample = collect(Http::recorded())->first(fn ($pair) => str_contains($pair[0]->url(), '/upload:S1'))[0];
@@ -142,6 +142,38 @@ class WhatsAppSendTest extends TestCase
 
         $this->post(route('crm.follow-ups.whatsapp', $missed))->assertSessionHasErrors('whatsapp');
         $this->assertCount(1, $this->sent());
+    }
+
+    public function test_unpaid_bills_are_reminded_on_whatsapp_once_the_template_is_approved(): void
+    {
+        $this->travelTo('2026-12-08 10:00:00');
+        $bill = fn (string $name, ?string $phone, string $due, ?string $sent = '2026-12-01') => Invoice::create([
+            'client_id' => Client::create(['name' => $name, 'phone' => $phone])->id, 'invoice_date' => '2026-12-01', 'due_date' => $due, 'sent_at' => $sent,
+            'items' => [['name' => 'Growth package', 'qty' => 1, 'rate' => 15000, 'kind' => 'package']]]);
+        $late = $bill('Sunrise Yoga', '98222 33344', '2026-12-05');
+        $late->payments()->create(['date' => '2026-12-06', 'method' => 'UPI', 'amount' => 5000]); // only the rest is asked for
+        $ahead = $bill('Acme', '98222 33355', '2026-12-10');
+        $bill('No Phone', null, '2026-12-08');
+        $bill('Not Sent', '98222 33366', '2026-12-08', null);
+        $bill('Another Day', '98222 33377', '2026-12-09');
+
+        \App\Support\Billing::remind();
+        $this->assertCount(0, $this->sent()); // template still in review: only bell, push and email
+
+        $this->templates[] = ['name' => 'payment_reminder', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED',
+            'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, invoice {{2}} for {{3}} is due on {{4}}.']]];
+        \Illuminate\Support\Facades\Cache::flush();
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->assertSame(3, \App\Support\Billing::remind());
+        $this->assertSame([
+            ['919822233344', 'Sunrise Yoga', $late->number, 'Rs. 10,000', '05 Dec 2026 (3 days overdue)'],
+            ['919822233355', 'Acme', $ahead->number, 'Rs. 15,000', '10 Dec 2026'],
+        ], $this->sent()->map(fn ($r) => [$r['to'], ...collect($r['template']['components'][0]['parameters'])->pluck('text')])->all());
+        \Illuminate\Support\Facades\Notification::assertSentTo($this->admin, \App\Notifications\WorkflowNotification::class,
+            fn ($n) => str_contains($n->message, 'WhatsApp: 2 sent, not sent: No Phone (no phone number).'));
+
+        \App\Support\Billing::remind(); // run again the same day: not sent twice
+        $this->assertCount(2, $this->sent());
     }
 
     public function test_invoice_pdf_goes_as_a_file_inside_24_hours_else_with_the_template(): void
