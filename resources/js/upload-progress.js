@@ -45,16 +45,17 @@ async function networkReason(data) {
     return navigator.onLine ? 'network' : 'offline';
 }
 
-// Post pictures (inputs marked data-shrink) go as JPG, longest side 2160 px: a PNG slide is often 5-10 MB and breaks on
-// slow mobile internet. Left as they are: small JPG / WebP, pictures with see-through parts, and when JPG is not smaller.
-const SHRINK_SIDE = 2160;
-const SHRINK_OVER = 1572864; // 1.5 MB
+// Post pictures (inputs marked data-shrink) go as JPG, at most 1440 px wide (Instagram shows no more): a big picture breaks
+// on slow mobile internet. Left as they are: small JPG / WebP, pictures with see-through parts, and when JPG is not smaller.
+const SHRINK_WIDTH = 1440;
+const SHRINK_HEIGHT = 2560; // a 9:16 reel cover at that width
+const SHRINK_OVER = 512000; // 500 KB
 
 export async function shrinkImage(file) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || (file.type !== 'image/png' && file.size <= SHRINK_OVER)) return file;
     try {
         const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-        const scale = Math.min(1, SHRINK_SIDE / Math.max(bitmap.width, bitmap.height));
+        const scale = Math.min(1, SHRINK_WIDTH / bitmap.width, SHRINK_HEIGHT / bitmap.height);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(bitmap.width * scale);
         canvas.height = Math.round(bitmap.height * scale);
@@ -65,7 +66,7 @@ export async function shrinkImage(file) {
             const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
             for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) return file; // see-through: JPG would turn it black
         }
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
         if (!blob || blob.size >= file.size) return file;
         return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
     } catch (err) {

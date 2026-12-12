@@ -51,6 +51,22 @@ class ProblemLogTest extends TestCase
         Notification::assertSentTo($this->admin, fn (WorkflowNotification $n) => ! $n->mail);
     }
 
+    public function test_the_log_file_does_not_keep_access_tokens(): void
+    {
+        $file = storage_path('framework/testing/tokens-'.uniqid().'.log');
+        config(['logging.channels.single.path' => $file]);
+        app('log')->forgetChannel('single');
+        $e = new RuntimeException('cURL error 7 for https://graph.test/1_2/comments?access_token=SECRET1&fields=id', 0, new RuntimeException('https://graph.test/x?fields=id&access_token=SECRET2'));
+        app('log')->channel('single')->error($e->getMessage(), ['exception' => $e]);
+
+        $text = file_get_contents($file);
+        app('log')->forgetChannel('single');
+        @unlink($file);
+        $this->assertStringContainsString('cURL error 7 for https://graph.test/1_2/comments?access_token=[hidden]&fields=id', $text);
+        $this->assertStringContainsString('[previous exception]', $text);
+        $this->assertStringNotContainsString('SECRET', $text);
+    }
+
     public function test_typed_values_of_a_database_error_are_not_kept(): void
     {
         $this->actingAs($this->smm)->post('/_test/sql')->assertStatus(500);

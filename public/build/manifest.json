@@ -1,12 +1,12 @@
 {
   "../workflow/node_modules/canvg/lib/index.es.js": {
-    "file": "assets/index.es-DZS8c7q-.js",
+    "file": "assets/index.es-BlqBIHqU.js",
     "name": "index.es",
     "src": "../workflow/node_modules/canvg/lib/index.es.js",
     "isDynamicEntry": true,
     "imports": [
       "__commonjsHelpers-Cpj98o6Y.js",
-      "_jspdf.es.min-BGJNXvui.js",
+      "_jspdf.es.min-ysKHgGjq.js",
       "resources/js/app.js"
     ]
   },
@@ -34,8 +34,8 @@
       "__commonjsHelpers-Cpj98o6Y.js"
     ]
   },
-  "_jspdf.es.min-BGJNXvui.js": {
-    "file": "assets/jspdf.es.min-BGJNXvui.js",
+  "_jspdf.es.min-ysKHgGjq.js": {
+    "file": "assets/jspdf.es.min-ysKHgGjq.js",
     "name": "jspdf.es.min",
     "imports": [
       "resources/js/app.js"
@@ -52,7 +52,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-D0BPdcD7.js",
+    "file": "assets/app-Bk3hbtDq.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -64,22 +64,22 @@
     ]
   },
   "resources/js/carousel-pdf.js": {
-    "file": "assets/carousel-pdf-CgSRULyK.js",
+    "file": "assets/carousel-pdf-ocnpFcOZ.js",
     "name": "carousel-pdf",
     "src": "resources/js/carousel-pdf.js",
     "isDynamicEntry": true,
     "imports": [
-      "_jspdf.es.min-BGJNXvui.js",
+      "_jspdf.es.min-ysKHgGjq.js",
       "resources/js/app.js"
     ]
   },
   "resources/js/doc-pdf.js": {
-    "file": "assets/doc-pdf-IUxPEMCr.js",
+    "file": "assets/doc-pdf-ecc4i20i.js",
     "name": "doc-pdf",
     "src": "resources/js/doc-pdf.js",
     "isDynamicEntry": true,
     "imports": [
-      "_jspdf.es.min-BGJNXvui.js",
+      "_jspdf.es.min-ysKHgGjq.js",
       "../workflow/node_modules/html2canvas/dist/html2canvas.esm.js",
       "resources/js/app.js"
     ]
