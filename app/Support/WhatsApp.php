@@ -101,6 +101,7 @@ class WhatsApp
 
                 return ['key' => $t['name'].'|'.$t['language'], 'name' => $t['name'], 'language' => $t['language'], 'category' => $t['category'] ?? '',
                     'body' => $body, 'params' => $m[1] ? max(array_map('intval', $m[1])) : 0,
+                    'examples' => array_values((array) ($components->firstWhere('type', 'BODY')['example']['body_text'][0] ?? [])),
                     'header' => $components->firstWhere('type', 'HEADER')['format'] ?? null];
             })->sortBy('name')->values()->all();
         });

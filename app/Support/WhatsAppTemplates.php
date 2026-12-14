@@ -41,6 +41,48 @@ class WhatsAppTemplates
         ];
     }
 
+    /**
+     * What the team sees when sending by hand: name of the message, when to use it and a plain name + example per blank.
+     * fields: [label, example, true = filled with the chat's name]. A template not listed here shows Meta's own samples.
+     */
+    private const GUIDE = [
+        'lead_welcome' => ['Welcome to a new lead', 'A new enquiry came in. Website and hand-added leads get it by themselves.', [
+            ["Client's name", 'Asha', true], ['Service they asked about', 'social media marketing']]],
+        'missed_call' => ['Missed call', 'You called and the lead did not pick up.', [
+            ["Client's name", 'Asha', true], ['Service they asked about', 'social media marketing']]],
+        'package_details' => ['Package details (PDF)', 'After a call, when the lead asks for the packages on WhatsApp. Attach the packages PDF.', [
+            ["Client's name", 'Asha', true], ['Service they want', 'social media marketing']]],
+        'follow_up_reminder' => ['Call / meeting reminder', 'Before a call or meeting that is fixed with the lead.', [
+            ["Client's name", 'Asha', true], ['Call or meeting', 'call'], ['Date and time', '15 Dec, 11:00 am'], ['What it is about', 'social media marketing']]],
+        'payment_reminder' => ['Payment reminder', 'A bill is not paid yet. The app also sends it by itself around the due date.', [
+            ["Client's name", 'Sunrise Yoga', true], ['Invoice number', 'A00324'], ['Amount to pay', 'Rs. 15,000'], ['Due date', '15 Dec 2026']]],
+        'bill_document' => ['Invoice / receipt (PDF)', 'Easier from the bill itself: Accounts > the bill > Send on WhatsApp.', [
+            ["Client's name", 'Sunrise Yoga', true], ['Invoice or payment receipt', 'invoice'], ['Its number', 'A00324'], ['Amount', 'Rs. 15,000']]],
+        'content_approval' => ['Posts ready for approval', 'The client has to approve a calendar or posts in the app.', [
+            ["Client's name", 'Asha', true], ['What is ready', 'the January content calendar'], ['Brand', 'Sunrise Yoga']]],
+        'content_needed' => ['Ask for photos / details', 'You need something from the client to make the posts.', [
+            ["Client's name", 'Asha', true], ['What you need', '5 photos of your studio'], ['By which date', '15 Dec 2026']]],
+        'onboarding_form' => ['Onboarding form link', 'A new client has to fill the onboarding form. Copy the link from Clients > Edit.', [
+            ["Client's name", 'Asha', true], ['Form link', 'https://workflow.megatechzy.com/onboarding/…']]],
+        'monthly_report' => ['Monthly report (PDF)', 'The report of the month is ready. Attach the PDF.', [
+            ["Client's name", 'Asha', true], ['Month', 'December 2026'], ['Brand', 'Sunrise Yoga']]],
+    ];
+
+    /**
+     * @param  array  $template  one of WhatsApp::templates()
+     * @return array{label: string, when: string, fields: array<int, array{label: string, example: string, name: bool}>}
+     */
+    public static function guide(array $template): array
+    {
+        [$label, $when, $known] = self::GUIDE[$template['name']] ?? [str($template['name'])->replace('_', ' ')->ucfirst()->toString(), '', []];
+        $fields = [];
+        for ($i = 0; $i < $template['params']; $i++) {
+            $fields[] = ['label' => $known[$i][0] ?? 'Blank '.($i + 1), 'example' => $known[$i][1] ?? $template['examples'][$i] ?? '', 'name' => $known[$i][2] ?? false];
+        }
+
+        return compact('label', 'when', 'fields');
+    }
+
     /** Every template of the WhatsApp account with its review status (not cached: Settings page only) */
     public static function all(): array
     {

@@ -153,8 +153,25 @@ class WhatsAppTest extends TestCase
             && $r['template']['components'][1]['parameters'][0]['text'] === 'Riya');
         $sent = WhatsAppMessage::where('wamid', 'wamid.t1')->sole();
         $this->assertSame(['document', 'Hi Riya, here are the details you asked for.', 'rates.pdf'], [$sent->type, $sent->body, $sent->file_name]);
-        $this->get(route('whatsapp.show', $chat))->assertOk()->assertSee('details_pdf (en, utility)')->assertSee('rates.pdf')->assertSee('24-hour window closed');
+        $this->get(route('whatsapp.show', $chat))->assertOk()->assertSee('Details pdf')->assertSee('rates.pdf')->assertSee('24-hour window closed');
         $this->get(route('whatsapp.media', [$sent, 'download' => 1]))->assertOk();
+    }
+
+    public function test_template_blanks_have_plain_names(): void
+    {
+        $chat = WhatsAppChat::create(['wa_id' => '919890840101', 'name' => 'Riya', 'last_inbound_at' => now()->subHours(30)]);
+        Http::fake(['*/WABA1/message_templates*' => Http::response(['data' => [
+            ['name' => 'content_needed', 'language' => 'en', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, we need {{2}} by {{3}}.']]],
+            ['name' => 'our_own', 'language' => 'en', 'category' => 'UTILITY', 'components' => [
+                ['type' => 'BODY', 'text' => 'Hi {{1}}, hello.', 'example' => ['body_text' => [['Sample name']]]]]],
+        ]])]);
+
+        $this->actingAs($this->manager)->get(route('whatsapp.show', $chat))->assertOk()
+            ->assertSee('Ask for photos / details')->assertSee('What you need')->assertSee('By which date')
+            ->assertSee('Our own')->assertSee('Blank 1')->assertSee('Sample name');
+        $this->post(route('whatsapp.template', $chat), ['template' => 'content_needed|en', 'params' => ['Riya', '', '15 Dec']])
+            ->assertSessionHasErrors(['template' => "Fill in: Client's name, What you need, By which date."]);
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/messages'));
     }
 
     public function test_new_chat_by_number_needs_a_template(): void

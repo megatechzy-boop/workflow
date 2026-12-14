@@ -109,7 +109,7 @@ class WhatsAppController extends Controller
         }
         $params = array_slice(array_values($data['params'] ?? []), 0, $template['params']);
         if (count(array_filter($params, fn ($p) => trim((string) $p) !== '')) < $template['params']) {
-            return back()->withInput()->withErrors(['template' => 'Fill all '.$template['params'].' blank(s) of the template.']);
+            return back()->withInput()->withErrors(['template' => 'Fill in: '.implode(', ', array_column(\App\Support\WhatsAppTemplates::guide($template)['fields'], 'label')).'.']);
         }
         if (! $chat) {
             $waId = WhatsAppChat::normalise($data['number']);
