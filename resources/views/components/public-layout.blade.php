@@ -23,7 +23,7 @@
             <div class="w-full max-w-3xl mx-auto mt-6">
                 {{ $slot }}
             </div>
-            <p class="mt-8 text-center text-xs text-gray-500">megatechzy@gmail.com · +91 70201 62163 · www.MegaTechzy.com</p>
+            @include('layouts._business-links')
         </div>
     </body>
 </html>

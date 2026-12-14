@@ -13,7 +13,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans text-gray-900 antialiased bg-gradient-to-b from-brand-50 to-white">
+    <body class="font-sans text-gray-900 antialiased bg-gray-50">
         <div class="min-h-screen flex flex-col justify-center items-center px-4 py-10 pt-safe">
             <a href="/" class="flex flex-col items-center gap-3">
                 <x-application-logo class="w-20 h-auto" />
@@ -24,6 +24,7 @@
             <div class="w-full sm:max-w-md mt-8 card p-6 sm:p-8">
                 {{ $slot }}
             </div>
+            @include('layouts._business-links')
         </div>
     </body>
 </html>
