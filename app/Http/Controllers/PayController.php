@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
+use App\Support\Cashfree;
+use App\Support\OnlinePay;
 use App\Support\Razorpay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,29 +13,33 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 use Throwable;
 
-/** The client's "Pay online" page for a bill (signed link, no login) + Razorpay's webhook */
+/** The client's "Pay online" page for a bill (signed link, no login) + the webhooks of Cashfree and Razorpay */
 class PayController extends Controller
 {
-    public function show(Invoice $invoice): View
+    public function show(Request $request, Invoice $invoice): View
     {
-        abort_unless($invoice->sent_at && Razorpay::ready(), 404);
+        abort_unless($invoice->sent_at && OnlinePay::gateway(), 404);
+        // back from Cashfree's page: save the payment now, or say it is not confirmed
+        $back = (string) $request->query('order_id');
+        $receipt = $back !== '' ? rescue(fn () => Cashfree::record($back)) : null;
 
         return view('pay.show', ['invoice' => $invoice->load('client', 'payments'), 'due' => $invoice->open(),
             'orderUrl' => URL::signedRoute('pay.order', $invoice), 'doneUrl' => URL::signedRoute('pay.done', $invoice),
-            'key' => config('services.razorpay.key_id'), 'test' => Razorpay::testMode()]);
+            'key' => config('services.razorpay.key_id'), 'test' => OnlinePay::testMode(), 'gateway' => OnlinePay::gateway(),
+            'back' => $back !== '', 'receipt' => $receipt]);
     }
 
     public function order(Invoice $invoice): JsonResponse
     {
-        abort_unless(Razorpay::ready(), 404);
+        abort_unless(OnlinePay::gateway(), 404);
         try {
-            return response()->json(Razorpay::order($invoice));
+            return response()->json(OnlinePay::gateway() === 'cashfree' ? Cashfree::order($invoice) : Razorpay::order($invoice));
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 
-    /** Checkout said "paid": check the signature, then Razorpay itself, and save the receipt */
+    /** Razorpay's Checkout said "paid": check the signature, then Razorpay itself, and save the receipt */
     public function done(Request $request, Invoice $invoice): JsonResponse
     {
         $data = $request->validate([
@@ -52,6 +58,17 @@ class PayController extends Controller
         return response()->json($receipt && $receipt->invoice_id === $invoice->id
             ? ['message' => "Thank you! ₹".number_format($receipt->amount)." received. Receipt {$receipt->number}.", 'paid' => true]
             : ['message' => 'Payment received by Razorpay. Your receipt will be ready in a few minutes.', 'paid' => true]);
+    }
+
+    /** Cashfree calls this for every order made here (notify_url), signed with the secret key */
+    public function cashfreeWebhook(Request $request): Response
+    {
+        abort_unless(Cashfree::validWebhook($request->getContent(), (string) $request->header('x-webhook-timestamp'), (string) $request->header('x-webhook-signature')), 401);
+        if ($request->input('type') === 'PAYMENT_SUCCESS_WEBHOOK') {
+            Cashfree::record((string) $request->input('data.order.order_id')); // a failure here makes Cashfree try again later
+        }
+
+        return response('ok');
     }
 
     /** Razorpay webhook (Dashboard > Webhooks: payment.captured), signed with RAZORPAY_WEBHOOK_SECRET */

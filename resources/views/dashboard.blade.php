@@ -71,7 +71,7 @@
                                         <span class="ms-1 px-2 py-0.5 rounded-full text-xs {{ $badgeClass }}">{{ $badge }}</span>
                                     </span>
                                 </div>
-                                @if ($payUrl = App\Support\Razorpay::payUrl($bill))
+                                @if ($payUrl = App\Support\OnlinePay::url($bill))
                                     <a href="{{ $payUrl }}" class="inline-flex mt-1 px-3 min-h-[36px] items-center rounded-xl bg-brand-600 text-white text-xs font-semibold">Pay ₹{{ number_format($bill->open()) }} online</a>
                                 @endif
                                 @foreach ($bill->payments as $payment)

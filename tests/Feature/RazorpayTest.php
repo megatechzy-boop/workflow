@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\OnlinePay;
 use App\Support\Razorpay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -51,7 +52,7 @@ class RazorpayTest extends TestCase
 
     public function test_client_pays_the_bill_on_the_signed_page_and_gets_one_receipt(): void
     {
-        $url = Razorpay::payUrl($this->bill);
+        $url = OnlinePay::url($this->bill, admin: true);
         $this->get(route('pay.show', $this->bill))->assertForbidden(); // unsigned link
         $this->get($url)->assertOk()->assertSee('₹15,000')->assertSee('Test mode')->assertSee('UPI: no extra charge');
 
@@ -76,7 +77,7 @@ class RazorpayTest extends TestCase
         $this->webhook('payment.captured', ['id' => 'pay_1', 'notes' => ['app' => 'workflow']])->assertOk();
         $this->assertSame(1, Payment::count());
         $this->get($url)->assertSee('fully paid');
-        $this->assertNull(Razorpay::payUrl($this->bill->fresh()));
+        $this->assertNull(OnlinePay::url($this->bill->fresh(), admin: true));
     }
 
     public function test_webhook_saves_the_payment_when_the_browser_never_came_back(): void
@@ -104,16 +105,21 @@ class RazorpayTest extends TestCase
     public function test_pay_buttons_only_for_a_sent_bill_with_money_due(): void
     {
         $customer = User::factory()->create(['role' => Role::Client, 'client_id' => $this->bill->client_id]);
+        // test keys: clients do not see it, the Admin's bill page does
+        $this->actingAs($customer)->get(route('dashboard'))->assertDontSee('Pay ₹15,000 online');
+        $this->actingAs($this->admin)->get(route('admin.billing.show', $this->bill))->assertSee('Pay online');
+
+        config(['services.razorpay.key_id' => 'rzp_live_KEY']);
         $this->actingAs($customer)->get(route('dashboard'))->assertSee('Pay ₹15,000 online');
         $this->get(route('my.invoice', $this->bill))->assertSee('Pay online');
 
         $this->bill->update(['sent_at' => null]);
-        $this->assertNull(Razorpay::payUrl($this->bill));
+        $this->assertNull(OnlinePay::url($this->bill, admin: true));
         $this->get(URL::signedRoute('pay.show', $this->bill))->assertNotFound();
 
         config(['services.razorpay.key_id' => null]); // not set up: no buttons at all
         $this->bill->update(['sent_at' => now()]);
-        $this->assertNull(Razorpay::payUrl($this->bill));
+        $this->assertNull(OnlinePay::url($this->bill, admin: true));
     }
 
     public function test_admin_sees_payments_settings_and_checks_the_keys(): void
@@ -125,7 +131,7 @@ class RazorpayTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/v1/orders?count=1'));
 
         config(['services.razorpay.key_id' => null]);
-        $this->get(route('admin.payments.index'))->assertSee('Off: no Razorpay keys');
+        $this->get(route('admin.payments.index'))->assertSee('Off: no Cashfree or Razorpay keys');
         $sales = User::factory()->create(['role' => Role::Manager]);
         $this->actingAs($sales)->get(route('admin.payments.index'))->assertForbidden();
     }

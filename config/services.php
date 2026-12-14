@@ -33,6 +33,14 @@ return [
     ],
 
     // WhatsApp Cloud API on the Mega Techzy number (coexistence with the WhatsApp Business app). Token = system user token, only in the server .env
+    // Cashfree online payments of bills (keys only in the server .env; an App ID starting with TEST = test mode, no real money).
+    // Used before Razorpay when both are set.
+    'cashfree' => [
+        'app_id' => env('CASHFREE_APP_ID'),
+        'secret' => env('CASHFREE_SECRET_KEY'),
+        'api' => env('CASHFREE_API_URL'), // only for a local demo; empty = Cashfree's test or live address, by the key
+    ],
+
     // Razorpay online payments of bills (keys only in the server .env; rzp_test_ keys = test mode, no real money)
     'razorpay' => [
         'key_id' => env('RAZORPAY_KEY_ID'),

@@ -103,9 +103,12 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Save & send); only then the Customer sees it and is told, and the old bills become "Moved" (no payments or reminders there).
   `billing:reminders` at 10:00: 2 days before the due date, on it, then every 3 days overdue, + an Admin summary.
   The same days on WhatsApp to the client's phone once Meta has approved `payment_reminder` (`WhatsAppSend::paymentReminders`).
-  Pay online (Razorpay, `App\Support\Razorpay`, keys RAZORPAY_KEY_ID / _SECRET / _WEBHOOK_SECRET; rzp_test_ = test mode): a sent bill with money due
+  Pay online (`App\Support\OnlinePay`): one company at a time, Cashfree when its keys are in the .env (CASHFREE_APP_ID / CASHFREE_SECRET_KEY; App ID TEST… = test mode),
+  else Razorpay (RAZORPAY_KEY_ID / _SECRET / _WEBHOOK_SECRET; rzp_test_ = test mode). With test keys only the Admin's bill page has the link. A sent bill with money due
   has a signed `/pay/{invoice}` link (no login): on the Customer's Home + bill, the Admin's bill page, the WhatsApp PDF caption. Order = amount due;
-  Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).
+  Cashfree: order id `wf_{invoice id}_{random}`, its own page opens in the same tab; the return_url and the `/webhooks/cashfree` call (notify_url per order) both go
+  through `Cashfree::record()`. Live needs the domain whitelisted in Cashfree (Developers > Whitelisting).
+  Razorpay: Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).
   Card fee (Razorpay "Customer pays the fee") is on top and never counted. The account is shared with Youropd: only orders with notes.app = workflow count.
 - Daily tasks (Team > Daily tasks, Admin only; `App\Support\DailyTasks`): the Admin gives an active SMM tasks (own text or the ready list,
   "each brand" ones once per ticked brand) that repeat every day but Sunday from the day they are made. The SMM ticks them on Home

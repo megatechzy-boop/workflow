@@ -2,14 +2,10 @@
 
 namespace App\Support;
 
-use App\Enums\Role;
 use App\Models\Invoice;
 use App\Models\Payment;
-use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
 /**
@@ -44,12 +40,6 @@ class Razorpay
         }
 
         return $response->successful() ? null : ($response->json('error.description') ?? 'Razorpay said error '.$response->status());
-    }
-
-    /** The client's "Pay online" link (no login needed; signed, so it cannot be guessed) */
-    public static function payUrl(Invoice $invoice): ?string
-    {
-        return self::ready() && $invoice->sent_at && $invoice->open() > 0 ? URL::signedRoute('pay.show', $invoice) : null;
     }
 
     /** @return array{id: string, amount: int} order for the amount still due, in paise */
@@ -101,25 +91,11 @@ class Razorpay
             return null;
         }
 
-        $receipt = DB::transaction(function () use ($invoice, $paymentId, $payment, $order) {
-            if ($saved = Payment::where('gateway_ref', $paymentId)->lockForUpdate()->first()) {
-                return [$saved, false];
-            }
+        $method = (string) $payment->json('method');
 
-            return [$invoice->payments()->create([
-                'date' => today(), 'amount' => intdiv((int) $order->json('amount'), 100), 'gateway_ref' => $paymentId,
-                'method' => 'Razorpay · '.(['card' => 'Card', 'upi' => 'UPI', 'netbanking' => 'Netbanking', 'wallet' => 'Wallet'][$payment->json('method')] ?? ucfirst((string) $payment->json('method'))),
-                'deposited_to' => 'Razorpay'.(self::testMode() ? ' (test)' : ''),
-            ]), true];
-        });
-        [$saved, $new] = $receipt;
-        if ($new) {
-            Notify::send(User::where('role', Role::Admin)->where('is_active', true)->get(), 'Payment received online',
-                "{$invoice->client->name} paid ₹".number_format($saved->amount)." for {$invoice->number} ({$saved->method}). Receipt {$saved->number}.",
-                route('admin.billing.receipt', $saved));
-        }
-
-        return $saved;
+        return OnlinePay::save($invoice, $paymentId, intdiv((int) $order->json('amount'), 100),
+            'Razorpay · '.(['card' => 'Card', 'upi' => 'UPI', 'netbanking' => 'Netbanking', 'wallet' => 'Wallet'][$method] ?? ucfirst($method)),
+            'Razorpay'.(self::testMode() ? ' (test)' : ''));
     }
 
     private static function api(): PendingRequest
