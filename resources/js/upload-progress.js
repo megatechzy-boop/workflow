@@ -45,35 +45,6 @@ async function networkReason(data) {
     return navigator.onLine ? 'network' : 'offline';
 }
 
-// Post pictures (inputs marked data-shrink) go as JPG, at most 1440 px wide (Instagram shows no more): a big picture breaks
-// on slow mobile internet. Left as they are: small JPG / WebP, pictures with see-through parts, and when JPG is not smaller.
-const SHRINK_WIDTH = 1440;
-const SHRINK_HEIGHT = 2560; // a 9:16 reel cover at that width
-const SHRINK_OVER = 512000; // 500 KB
-
-export async function shrinkImage(file) {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || (file.type !== 'image/png' && file.size <= SHRINK_OVER)) return file;
-    try {
-        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-        const scale = Math.min(1, SHRINK_WIDTH / bitmap.width, SHRINK_HEIGHT / bitmap.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close?.();
-        if (file.type !== 'image/jpeg') {
-            const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 255) return file; // see-through: JPG would turn it black
-        }
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-        if (!blob || blob.size >= file.size) return file;
-        return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
-    } catch (err) {
-        return file; // browser cannot read it: send as it is
-    }
-}
-
 window.addEventListener('online', sendReports);
 window.addEventListener('load', sendReports);
 
@@ -172,8 +143,6 @@ function overlay(fileLabel) {
             q('[data-file]').textContent = name;
             q('[data-bar]').style.width = '0%';
         },
-        note(text) { q('[data-size]').textContent = text; },
-        label(text) { q('[data-file]').textContent = text; }, // file names stay text
         fail(message, retry = null, label = 'Try again') {
             const title = q('[data-title]').textContent;
             q('[data-title]').textContent = message;
@@ -242,23 +211,6 @@ document.addEventListener('submit', async (e) => {
     const buttons = [...form.querySelectorAll('button, [type=submit]')];
     buttons.forEach((b) => (b.disabled = true));
 
-    // Post pictures go smaller first (the same picture is not made twice when the form is sent again)
-    const shrinkInputs = inputs.filter((i) => 'shrink' in i.dataset);
-    if (shrinkInputs.length) {
-        const picked = shrinkInputs.flatMap((i) => [...i.files]);
-        ui.note('Making pictures smaller…');
-        const swap = new Map();
-        for (const file of picked) swap.set(file, await shrinkImage(file));
-        const before = picked.reduce((sum, f) => sum + f.size, 0), after = picked.reduce((sum, f) => sum + swap.get(f).size, 0);
-        if (after < before) {
-            const names = new Set(shrinkInputs.map((i) => i.name));
-            const entries = [...base.entries()];
-            names.forEach((name) => base.delete(name));
-            entries.forEach(([key, value]) => { if (names.has(key)) base.append(key, swap.get(value) ?? value); });
-            ui.label((allFiles.length === 1 ? allFiles[0].name.replace(/\.[^.]*$/, '') + '.jpg' : allFiles.length + ' files') + ' · made smaller: ' + mb(before) + ' → ' + mb(after));
-        }
-        ui.note('');
-    }
     const files = split ? [...inputs[0].files] : [null];
     let request = null, cancelled = false, finished = false, closed = null;
     let guard = keepAwake();
