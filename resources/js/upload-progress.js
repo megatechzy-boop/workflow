@@ -78,8 +78,9 @@ window.addEventListener('online', sendReports);
 window.addEventListener('load', sendReports);
 
 // A connection that dies on slow mobile internet often gives no error at all: the browser just waits.
-// No byte sent for STALL ms = stuck; after the last byte the app answers within ANSWER ms (a video longer: it is saved first).
-export const timeouts = { stall: 45000, answer: 120000, answerVideo: 300000 };
+// No byte sent for STALL ms = stuck (3 minutes: on a bad network the bytes still crawl through, 45 s cut such uploads);
+// after the last byte the app answers within ANSWER ms (a video longer: it is saved first).
+export const timeouts = { stall: 180000, answer: 120000, answerVideo: 300000 };
 
 /** POST a FormData with progress. Resolves with the XHR (status, responseText). */
 export function sendWithProgress(url, data, { method = 'POST', headers = {}, onProgress } = {}) {
