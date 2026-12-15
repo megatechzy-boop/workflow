@@ -53,6 +53,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   WhatsApp for sales (one company number): Admin can give a Sales Executive "WhatsApp inbox" (Roles or Users > Edit); they see, reply to and
   get alerts for only the chats of their own leads (`WhatsAppChat::visibleTo`: lead phone or the lead's chat), "New WhatsApp" only to their own
   leads' numbers; Sales 1 never sees Sales 2's chats; a reassigned lead's chat moves with it; unknown numbers stay with the Admin / Ops.
+  Sales templates in the ready list (sent by hand from the chat, all worded as Utility): missed_call, package_details (PDF), sales_proposal (PDF),
+  meeting_confirmed, enquiry_follow_up (Meta may make this one Marketing).
   `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
   makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
   The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).

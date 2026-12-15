@@ -7,7 +7,7 @@ use RuntimeException;
 
 /**
  * WhatsApp message templates, made and sent for review from Settings > WhatsApp (Meta reviews them, usually in minutes).
- * The app's own sends use the READY templates by name; they are worded as Utility (no offer, no link) so Meta
+ * The app's own sends use the READY templates by name (the sales ones are sent by hand from the chat); they are worded as Utility (no offer, no link) so Meta
  * charges the low Utility price, but Meta decides the category and may make one Marketing.
  */
 class WhatsAppTemplates
@@ -19,6 +19,17 @@ class WhatsAppTemplates
     public const BILL = 'bill_document';
 
     public const PAYMENT = 'payment_reminder';
+
+    // Sales team's templates (sent by hand from the WhatsApp chat)
+    public const MISSED_CALL = 'missed_call';
+
+    public const PACKAGES = 'package_details';
+
+    public const PROPOSAL = 'sales_proposal';
+
+    public const MEETING = 'meeting_confirmed';
+
+    public const NO_REPLY = 'enquiry_follow_up';
 
     /** @return array<string, array{label: string, category: string, header: ?string, body: string, examples: array<int, string>}> */
     public static function ready(): array
@@ -38,6 +49,22 @@ class WhatsAppTemplates
             self::PAYMENT => ['label' => 'Payment reminder', 'category' => 'UTILITY', 'header' => null,
                 'body' => "Hi {{1}}, this is a reminder that invoice {{2}} from {$biz} for {{3}} is due on {{4}}. If you have already paid, please ignore this message. Reply here if you have any question.",
                 'examples' => ['Sunrise Yoga', 'A00324', 'Rs. 15,000', '15 Dec 2026']],
+            // Sales
+            self::MISSED_CALL => ['label' => 'Missed call', 'category' => 'UTILITY', 'header' => null,
+                'body' => "Hi {{1}}, we tried calling you from {$biz} about {{2}} but could not reach you. Please tell us a good time to call, or reply here.",
+                'examples' => ['Asha', 'social media marketing']],
+            self::PACKAGES => ['label' => 'Package details (PDF)', 'category' => 'UTILITY', 'header' => 'DOCUMENT',
+                'body' => "Hi {{1}}, as discussed, please find attached the {$biz} packages for {{2}}. Reply here if you have any question.",
+                'examples' => ['Asha', 'social media marketing']],
+            self::PROPOSAL => ['label' => 'Proposal (PDF)', 'category' => 'UTILITY', 'header' => 'DOCUMENT',
+                'body' => "Hi {{1}}, please find attached our proposal for {{2}}. It is valid till {{3}}. Reply here to discuss or confirm.",
+                'examples' => ['Asha', 'social media marketing', '31 Dec 2026']],
+            self::MEETING => ['label' => 'Meeting confirmed', 'category' => 'UTILITY', 'header' => null,
+                'body' => "Hi {{1}}, your meeting with {$biz} is confirmed for {{2}} at {{3}}. Reply here if you need to change it.",
+                'examples' => ['Asha', '16 Dec, 11:00 am', 'our office, Pune']],
+            self::NO_REPLY => ['label' => 'No reply follow-up', 'category' => 'UTILITY', 'header' => null,
+                'body' => "Hi {{1}}, we are checking on your enquiry with {$biz} about {{2}}. Are you still interested? Reply YES and we will call you.",
+                'examples' => ['Asha', 'social media marketing']],
         ];
     }
 
@@ -49,6 +76,12 @@ class WhatsAppTemplates
         'lead_welcome' => ['Welcome to a new lead', 'A new enquiry came in. Website and hand-added leads get it by themselves.', [
             ["Client's name", 'Asha', true], ['Service they asked about', 'social media marketing']]],
         'missed_call' => ['Missed call', 'You called and the lead did not pick up.', [
+            ["Client's name", 'Asha', true], ['Service they asked about', 'social media marketing']]],
+        'sales_proposal' => ['Proposal (PDF)', 'Send the proposal or quotation. Attach the PDF.', [
+            ["Client's name", 'Asha', true], ['Service', 'social media marketing'], ['Valid till', '31 Dec 2026']]],
+        'meeting_confirmed' => ['Meeting confirmed', 'A meeting is fixed with the lead.', [
+            ["Client's name", 'Asha', true], ['Date and time', '16 Dec, 11:00 am'], ['Place or link', 'our office, Pune']]],
+        'enquiry_follow_up' => ['No reply follow-up', 'The lead has not answered for some days.', [
             ["Client's name", 'Asha', true], ['Service they asked about', 'social media marketing']]],
         'package_details' => ['Package details (PDF)', 'After a call, when the lead asks for the packages on WhatsApp. Attach the packages PDF.', [
             ["Client's name", 'Asha', true], ['Service they want', 'social media marketing']]],

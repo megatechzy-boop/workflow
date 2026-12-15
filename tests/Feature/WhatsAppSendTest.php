@@ -68,7 +68,12 @@ class WhatsAppSendTest extends TestCase
 
         $made = collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/WABA1/message_templates'))->values();
-        $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document', 'payment_reminder'], $made->map(fn ($r) => $r['name'])->all());
+        $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document', 'payment_reminder',
+            'missed_call', 'package_details', 'sales_proposal', 'meeting_confirmed', 'enquiry_follow_up'], $made->map(fn ($r) => $r['name'])->all());
+        // the sales PDFs carry a document header; each body has a sample per blank
+        $this->assertSame('DOCUMENT', $made[6]['components'][0]['format']);
+        $made->each(fn ($r) => $this->assertSame(substr_count(collect($r['components'])->firstWhere('type', 'BODY')['text'], '{{'),
+            count(collect($r['components'])->firstWhere('type', 'BODY')['example']['body_text'][0])));
         $this->assertSame(['UTILITY'], $made->pluck('category')->unique()->values()->all());
         $this->assertSame('sample-handle', $made[2]['components'][0]['example']['header_handle'][0]);
         $sample = collect(Http::recorded())->first(fn ($pair) => str_contains($pair[0]->url(), '/upload:S1'))[0];
