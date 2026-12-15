@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import { sendWithProgress } from './upload-progress';
 import './file-drop';
 import './video-tile';
+import './share-document';
 import { appAlert, appConfirm } from './confirm-dialog';
 
 window.Alpine = Alpine;

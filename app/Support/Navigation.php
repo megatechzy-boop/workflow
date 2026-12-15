@@ -69,6 +69,7 @@ class Navigation
                         str_replace('.index', '.*', $route), $badges[$route] ?? null);
                 }
             }
+            $add('Sales', 'Documents', 'crm.documents.index', 'folder', 'crm.documents.*'); // not on the phone bar (under More)
         }
         if ($user->hasPermission(Permission::WhatsAppChat)) {
             $add('Sales', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::visible()->where('unread', '>', 0)->count());

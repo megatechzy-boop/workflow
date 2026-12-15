@@ -26,6 +26,24 @@
                     <a href="{{ $lead->whatsappUrl() }}" @if (! $lead->opensInbox()) target="_blank" rel="noopener" @endif class="flex-1 px-4 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center justify-center gap-2">
                         <x-icon name="chat" class="w-4 h-4" /> WhatsApp</a>
                 </div>
+                @php($salesDocs = App\Models\SalesDocument::orderBy('folder')->orderBy('title')->get())
+                @if ($salesDocs->isNotEmpty())
+                    {{-- Sales > Documents: opens WhatsApp to this lead with the document's link --}}
+                    <details class="text-sm">
+                        <summary class="cursor-pointer font-semibold text-green-800 min-h-[44px] inline-flex items-center gap-2">
+                            <x-icon name="paperclip" class="w-4 h-4" /> Send a document on WhatsApp</summary>
+                        <div class="mt-1 divide-y border rounded-xl">
+                            @foreach ($salesDocs as $doc)
+                                <a href="https://wa.me/{{ $lead->phoneDigits() }}?text={{ rawurlencode('Hi '.$lead->name.",\n".$doc->shareText()) }}" target="_blank" rel="noopener"
+                                    class="flex items-center gap-2 px-3 min-h-[44px] hover:bg-gray-50">
+                                    <span class="flex-1 min-w-0 truncate">{{ $doc->title }}</span>
+                                    <span class="text-xs text-gray-500">{{ $doc->folder }} · {{ strtoupper($doc->extension()) }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">The link opens without login for {{ App\Models\SalesDocument::LINK_DAYS }} days.</p>
+                    </details>
+                @endif
                 <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                     @if ($lead->business)<div><dt class="text-xs text-gray-500">Business</dt><dd>{{ $lead->business }}</dd></div>@endif
                     @if ($lead->alt_phone)<div><dt class="text-xs text-gray-500">Other phone</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $lead->alt_phone) }}" class="text-brand-600 hover:underline">{{ $lead->alt_phone }}</a></dd></div>@endif

@@ -46,13 +46,17 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
-  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`), Team (Leaderboard);
-  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, WhatsApp.
+  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents), Team (Leaderboard);
+  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, Documents, WhatsApp.
   Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
   the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
   `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
   makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
   The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).
+  Sales > Documents (`/crm/documents`, `SalesDocument`, Admin + Sales Executives, under More on the phone): one common set of files (PDF, photos,
+  videos, Word, Excel, PPT; max 100 MB) in folders; only the Admin uploads, edits and deletes. Open = the browser's own preview; "WhatsApp" on a phone
+  shares the file itself (share menu), elsewhere opens WhatsApp with the title + a 7-day signed link (`/d/{id}`, no login). The lead page has
+  "Send a document on WhatsApp" (wa.me to the lead's number with the link). These files stay on the server (not offloaded).
   Lead details can be edited (Edit on the lead page; a number that is another lead is refused; history says what changed).
   www.megatechzy.com's `api/contact.php` (repo mt_website) also posts each valid enquiry to `/webhooks/website-lead`
   (header `X-Lead-Token` = `WEBSITE_LEAD_TOKEN`; the website keeps it in `includes/workflow-config.php`, not in git); its mail goes on as before.

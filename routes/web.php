@@ -26,6 +26,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GbpPostController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\CrmLeadController;
+use App\Http\Controllers\SalesDocumentController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\MetaController;
@@ -217,7 +218,15 @@ Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.'
     Route::post('follow-ups/{followUp}/done', [CrmLeadController::class, 'doneFollowUp'])->name('follow-ups.done');
     Route::get('follow-ups', [CrmLeadController::class, 'followUps'])->name('follow-ups.index');
     Route::post('follow-ups/{followUp}/whatsapp', [CrmLeadController::class, 'remindFollowUp'])->name('follow-ups.whatsapp');
+    // Sales > Documents: common files for the sales team (Admin uploads, renames, deletes)
+    Route::get('documents', [SalesDocumentController::class, 'index'])->name('documents.index');
+    Route::post('documents', [SalesDocumentController::class, 'store'])->name('documents.store');
+    Route::put('documents/{document}', [SalesDocumentController::class, 'update'])->name('documents.update');
+    Route::delete('documents/{document}', [SalesDocumentController::class, 'destroy'])->name('documents.destroy');
+    Route::get('documents/{document}/file', [SalesDocumentController::class, 'file'])->name('documents.file');
 });
+// A sales document sent to a client on WhatsApp: signed link (7 days), no login
+Route::get('d/{document}', [SalesDocumentController::class, 'public'])->middleware(['signed', 'throttle:60,1'])->name('sales-documents.public');
 
 // The browser reports an upload that broke on the way (Settings > Problem log)
 Route::post('problems/upload', [ProblemController::class, 'upload'])->middleware(['auth', 'throttle:20,1'])->name('problems.upload');
