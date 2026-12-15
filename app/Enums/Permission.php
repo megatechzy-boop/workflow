@@ -32,7 +32,7 @@ enum Permission: string
             self::ViewAllTasks => 'View all tasks, approvals and points',
             self::UploadAnyContent => 'Upload content on any task',
             self::ViewPrices => 'See package prices',
-            self::WhatsAppChat => 'WhatsApp inbox (chat with clients on the company number)',
+            self::WhatsAppChat => 'WhatsApp inbox (chat with clients on the company number; a Sales Executive sees only their own leads\' chats)',
             self::QuickPost => 'Quick post: upload and publish without a calendar or Customer approval',
             self::CrmAccess => 'CRM: work on own leads (add, update, follow-ups)',
         };
@@ -52,11 +52,11 @@ enum Permission: string
 
     /**
      * Permissions a role can have at all (Roles page, Users > Edit, and checked in User::hasPermission).
-     * Null = no limit. A Sales Executive only gets the CRM permission: never content, clients or settings.
+     * Null = no limit. A Sales Executive only gets the CRM and the WhatsApp inbox (own leads): never content, clients or settings.
      */
     public static function allowedFor(?Role $role): ?array
     {
-        return $role === Role::SalesExecutive ? [self::CrmAccess] : null;
+        return $role === Role::SalesExecutive ? [self::CrmAccess, self::WhatsAppChat] : null; // WhatsApp: only their own leads' chats
     }
 
     public function allowedForRole(?Role $role): bool

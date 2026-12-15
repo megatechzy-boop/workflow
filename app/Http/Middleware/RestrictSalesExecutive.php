@@ -17,6 +17,8 @@ class RestrictSalesExecutive
         'dashboard', 'profile.*', 'logout', 'password.*', 'verification.*',
         'chat.*', 'leaderboard', 'attendance.checkIn', 'attendance.checkOut',
         'notifications.*', 'push.*', 'problems.upload', 'crm.*',
+        // WhatsApp inbox (when the Admin gives it): only their own leads' chats, never Settings > WhatsApp
+        'whatsapp.index', 'whatsapp.show', 'whatsapp.poll', 'whatsapp.send', 'whatsapp.template', 'whatsapp.new', 'whatsapp.media', 'whatsapp.lead',
     ];
 
     public function handle(Request $request, Closure $next): Response

@@ -43,6 +43,23 @@ class WhatsAppChat extends Model
         return ! $this->is_phone_contact || static::visible()->whereKey($this->id)->exists();
     }
 
+    /** What a user's inbox shows: a Sales Executive only the chats of their own leads (Sales 1 never sees Sales 2's), everyone else all business chats */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if (! $user->isSalesExecutive()) {
+            return $query->visible();
+        }
+        $own = Lead::visibleTo($user);
+
+        return $query->where(fn ($q) => $q->whereIn('phone_key', (clone $own)->whereNotNull('phone_key')->select('phone_key'))
+            ->orWhereIn('id', (clone $own)->whereNotNull('whatsapp_chat_id')->select('whatsapp_chat_id')));
+    }
+
+    public function isVisibleTo(User $user): bool
+    {
+        return static::visibleTo($user)->whereKey($this->id)->exists();
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(WhatsAppMessage::class, 'whatsapp_chat_id');

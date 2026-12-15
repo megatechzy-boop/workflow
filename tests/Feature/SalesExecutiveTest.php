@@ -49,11 +49,11 @@ class SalesExecutiveTest extends TestCase
     public function test_sales_executive_never_gets_content_permissions_even_if_stored(): void
     {
         DB::table('role_permissions')->insert(['role' => 'sales_executive', 'permission' => 'manage_calendars']);
-        DB::table('user_permissions')->insert(['user_id' => $this->sales->id, 'permission' => 'whatsapp_chat']);
+        DB::table('user_permissions')->insert(['user_id' => $this->sales->id, 'permission' => 'manage_clients']);
         $sales = $this->sales->fresh();
 
         $this->assertFalse($sales->hasPermission(Permission::ManageCalendars));
-        $this->assertFalse($sales->hasPermission(Permission::WhatsAppChat));
+        $this->assertFalse($sales->hasPermission(Permission::ManageClients));
         $this->assertFalse(User::withPermission(Permission::ManageCalendars)->contains('id', $sales->id));
         $this->assertFalse($sales->canSeeBrand($this->client->id));
     }
@@ -117,11 +117,12 @@ class SalesExecutiveTest extends TestCase
         $this->actingAs($this->admin)->put('/admin/roles', ['grant' => [
             'sales_executive' => ['crm_access', 'manage_calendars', 'whatsapp_chat'],
         ]])->assertSessionHasNoErrors();
-        $this->assertSame(['crm_access'], DB::table('role_permissions')->where('role', 'sales_executive')->pluck('permission')->all());
+        // the WhatsApp inbox may be given too (only their own leads' chats)
+        $this->assertSame(['crm_access', 'whatsapp_chat'], DB::table('role_permissions')->where('role', 'sales_executive')->orderBy('permission')->pluck('permission')->all());
 
         DB::table('role_permissions')->where('role', 'sales_executive')->delete(); // so it can be given as an extra
         $this->actingAs($this->admin)->get("/admin/users/{$this->sales->id}/edit")->assertOk()
-            ->assertSee('CRM: work on own leads')->assertDontSee('Create / edit / submit content calendars');
+            ->assertSee('CRM: work on own leads')->assertSee('WhatsApp inbox')->assertDontSee('Create / edit / submit content calendars');
         $this->actingAs($this->admin)->put("/admin/users/{$this->sales->id}", [
             'name' => 'Sam Sales', 'email' => $this->sales->email, 'role' => 'sales_executive', 'is_active' => '1',
             'extra_permissions' => ['assign_tasks', 'crm_access'], 'brands' => [$this->client->id],

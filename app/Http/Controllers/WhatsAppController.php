@@ -30,7 +30,7 @@ class WhatsAppController extends Controller
         $digits = preg_replace('/\D+/', '', $q);
 
         return view('whatsapp.index', [
-            'chats' => WhatsAppChat::visible()->with('lastMessage.user:id,name')
+            'chats' => WhatsAppChat::visibleTo($request->user())->with('lastMessage.user:id,name')
                 ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', '%'.$q.'%')
                     ->when(strlen($digits) >= 3, fn ($w) => $w->orWhere('wa_id', 'like', '%'.$digits.'%'))))
                 ->when(($filters['show'] ?? '') === 'unread', fn ($query) => $query->where('unread', '>', 0))
@@ -116,6 +116,9 @@ class WhatsAppController extends Controller
             if (strlen($waId) < 11 || strlen($waId) > 15) {
                 return back()->withInput()->withErrors(['number' => 'Type the number with country code, e.g. 98908 40101 or +971 50 123 4567.']);
             }
+            if ($user->isSalesExecutive() && ! \App\Models\Lead::visibleTo($user)->where('phone_key', substr($waId, -10))->exists()) {
+                return back()->withInput()->withErrors(['number' => 'You can message only your own leads. Add this number as a lead first.']);
+            }
             $chat = WhatsAppChat::firstOrCreate(['wa_id' => $waId], ['name' => $data['name'] ?? null]);
             $chat->is_phone_contact && $chat->update(['is_phone_contact' => false]); // the team chose to message this number: a business chat now
         }
@@ -131,7 +134,8 @@ class WhatsAppController extends Controller
     /** The lead page's WhatsApp button: the lead's chat in the inbox (made if new) */
     public function lead(Request $request, \App\Models\Lead $lead): RedirectResponse
     {
-        $this->allow($request);
+        $user = $this->allow($request);
+        abort_unless(\App\Models\Lead::visibleTo($user)->whereKey($lead->id)->exists(), 404);
         try {
             $chat = \App\Support\WhatsAppSend::leadChat($lead);
         } catch (Throwable $e) {
@@ -277,11 +281,11 @@ class WhatsAppController extends Controller
 
         return back()->with('status', "Template {$name} deleted.");
     }
-    /** The inbox permission; a chat of a personal phone contact (not in the CRM) is not there for anyone */
+    /** The inbox permission; a chat of a personal phone contact (not in the CRM) is not there for anyone, another Sales Executive's lead's chat not for a Sales Executive */
     private function allow(Request $request, ?WhatsAppChat $chat = null): \App\Models\User
     {
         abort_unless($request->user()->hasPermission(Permission::WhatsAppChat), 403);
-        abort_if($chat && ! $chat->isVisible(), 404);
+        abort_if($chat && ! $chat->isVisibleTo($request->user()), 404);
 
         return $request->user();
     }

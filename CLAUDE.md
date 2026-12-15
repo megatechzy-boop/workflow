@@ -42,7 +42,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - One content format per calendar row; platforms can be several. A same-day Post and Reel are two rows.
 - Draft rows may have no date (import or form); every row needs a date before the calendar is submitted.
 - Roles: Admin, Operation Manager (`manager`), Social Media Manager, Graphic Designer, Video Editor, Customer (`client`).
-- CRM (branch `crm`, built step by step): role Sales Executive (`sales_executive`) gets only "CRM: own leads" (`crm_access`,
+- CRM (branch `crm`, built step by step): role Sales Executive (`sales_executive`) gets only "CRM: own leads" (`crm_access`; optional WhatsApp inbox, own leads only,
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
@@ -50,6 +50,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, Documents, WhatsApp.
   Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
   the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
+  WhatsApp for sales (one company number): Admin can give a Sales Executive "WhatsApp inbox" (Roles or Users > Edit); they see, reply to and
+  get alerts for only the chats of their own leads (`WhatsAppChat::visibleTo`: lead phone or the lead's chat), "New WhatsApp" only to their own
+  leads' numbers; Sales 1 never sees Sales 2's chats; a reassigned lead's chat moves with it; unknown numbers stay with the Admin / Ops.
   `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
   makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
   The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).

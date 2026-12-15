@@ -260,7 +260,7 @@ class WhatsApp
             if (self::store($m, 'in', null, $chat->wa_id)) {
                 $chat->increment('unread');
                 if (! $hadUnread && $chat->isVisible()) { // one alert per waiting chat, not one per message; none for personal contacts
-                    Notify::send(self::team(), 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
+                    Notify::send(self::team()->filter(fn (User $u) => ! $u->isSalesExecutive() || $chat->isVisibleTo($u)), 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
                 }
             }
         }
