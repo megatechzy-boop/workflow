@@ -45,7 +45,7 @@ class DashboardController extends Controller
 
         if ($user->hasPermission(Permission::ApproveContent)) {
             $cards[] = ['Content to review', Content::whereIn('status', $awaiting)
-                ->when(! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->where('approver_id', $user->id))->count(),
+                ->when(! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->reviewableBy($user))->count(),
                 route('contents.index')];
         }
 
@@ -99,7 +99,7 @@ class DashboardController extends Controller
         }
         if ($user->hasPermission(Permission::ApproveContent)) {
             $review = Content::with('task.item.calendar.client')->whereIn('status', [ContentStatus::Submitted, ContentStatus::Resubmitted])
-                ->when(! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->where('approver_id', $user->id))
+                ->when(! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->reviewableBy($user))
                 ->oldest('updated_at')->limit(8)->get();
             foreach ($review as $c) {
                 $rows[] = [$c->task->item->calendar->client->name, $c->typeLabel().' · V'.$c->current_version, 'Review', 'bg-purple-100 text-purple-800', route('contents.show', $c)];

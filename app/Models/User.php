@@ -172,6 +172,13 @@ class User extends Authenticatable
         return $limit === null || in_array($clientId, $limit, true);
     }
 
+    /** Brands whose posts this SMM reviews from start to end (Admin > Users > Brands; needs the approve permission) */
+    public function reviewBrandIds(): array
+    {
+        return $this->role === Role::SocialMediaManager && $this->hasPermission(Permission::ApproveContent)
+            ? ($this->brandLimit() ?? []) : [];
+    }
+
     /** Designer / Editor: calendars and schedule show only the rows whose task is theirs */
     public function seesOnlyOwnRows(): bool
     {

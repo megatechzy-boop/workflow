@@ -33,11 +33,10 @@ class ContentPolicy
         return $content->status === ContentStatus::RevisionRequired && $this->upload($user, $content->task);
     }
 
-    /** First review: the chosen SMM (or Admin) */
+    /** First review: the chosen SMM, any SMM of the brand (Users > Brands), or Admin */
     public function review(User $user, Content $content): bool
     {
-        return $content->status->awaitingReview()
-            && ($content->approver_id === $user->id || $user->isAdmin());
+        return $content->status->awaitingReview() && $content->reviewableBy($user);
     }
 
     /** Final review: the brand's Customer */

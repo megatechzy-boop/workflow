@@ -74,6 +74,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   only choices that the calendar has); Sr. No. keeps the row's number in the full calendar.
 - Admin > Users: team members get "Brands"; auto-assign and the default approver follow them. A Social
   Media Manager with brands sees only those brands (calendars, approvals, schedule, chat, assets, reports).
+  The brand's SMM handles its posts start to end (owner's rule): a new upload's approver is the brand SMM (the calendar's
+  maker first when they are one), and every SMM of the brand may review its posts (Approve button, Approvals list, Home), whoever made the calendar.
 - Internal brand (Clients > Edit, e.g. Mega Techzy): no Customer step; Ops approval assigns tasks, SMM approval = Approved.
 - Chat groups: All team, per brand Client group and Internal. Customers get no chat push 22:00–09:00.
   "Discuss in chat" adds a post card to a message; SMM/Ops/Admin can also pick a post inside chat.

@@ -53,6 +53,22 @@ class Content extends Model
         return $this->belongsTo(Task::class);
     }
 
+    /** Posts this user reviews: the ones they are approver of, and every post of their brands (brand SMM) */
+    public function scopeReviewableBy($query, User $user)
+    {
+        $brands = $user->reviewBrandIds();
+
+        return $query->where(fn ($q) => $q->where('approver_id', $user->id)
+            ->when($brands, fn ($q) => $q->orWhereHas('task.item.calendar', fn ($c) => $c->whereIn('client_id', $brands))));
+    }
+
+    /** The approver, Admin, or an SMM of the post's brand */
+    public function reviewableBy(User $user): bool
+    {
+        return $this->approver_id === $user->id || $user->isAdmin()
+            || in_array($this->task->item->calendar->client_id, $user->reviewBrandIds(), true);
+    }
+
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approver_id');

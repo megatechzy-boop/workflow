@@ -80,4 +80,44 @@ class BrandAccessTest extends TestCase
         $this->actingAs($this->smm)->post(route('contents.review', $content), ['action' => 'approved']);
         $this->assertSame(ContentStatus::Approved, $content->fresh()->status);
     }
+
+    public function test_brand_smm_reviews_posts_of_a_calendar_someone_else_made(): void
+    {
+        $calendar = $this->calendar($this->mine); // made by an Admin
+        $item = $calendar->items()->create(['post_date' => '2026-11-05', 'post_types' => ['instagram_post']]);
+        $designer = User::factory()->create(['role' => Role::GraphicDesigner]);
+        $task = Task::forceCreate(['calendar_item_id' => $item->id, 'assigned_to' => $designer->id, 'assigned_by' => $designer->id, 'deadline' => '2026-11-03']);
+        $vinay = User::factory()->create(['role' => Role::SocialMediaManager]);
+        $content = Content::forceCreate(['task_id' => $task->id, 'post_type' => 'post', 'approver_id' => $vinay->id, 'status' => ContentStatus::Submitted, 'current_version' => 1]);
+        $content->versions()->create(['number' => 1, 'submitted_by' => $designer->id]);
+
+        // Ankita (brand SMM) sees it in Approvals with the buttons, though Vinay is its approver
+        $this->actingAs($this->smm)->get('/contents')->assertSee(route('contents.show', $content));
+        $this->actingAs($this->smm)->get(route('contents.show', $content))->assertSee('Review (V1)');
+
+        // an SMM of another brand does not
+        $outsider = User::factory()->create(['role' => Role::SocialMediaManager]);
+        $outsider->brands()->sync([$this->other->id]);
+        $this->actingAs($outsider)->post(route('contents.review', $content), ['action' => 'approved'])->assertForbidden();
+
+        $this->actingAs($this->smm)->post(route('contents.review', $content), ['action' => 'approved']);
+        $this->assertSame(ContentStatus::ClientReview, $content->fresh()->status);
+    }
+
+    public function test_upload_goes_to_the_brand_smm_not_the_calendar_maker(): void
+    {
+        $calendar = $this->calendar($this->mine);
+        $creatorSmm = User::factory()->create(['role' => Role::SocialMediaManager]); // not on the brand
+        $calendar->update(['created_by' => $creatorSmm->id]);
+        $item = $calendar->items()->create(['post_date' => '2026-11-05', 'post_types' => ['instagram_post']]);
+        $designer = User::factory()->create(['role' => Role::GraphicDesigner]);
+        $task = Task::forceCreate(['calendar_item_id' => $item->id, 'assigned_to' => $designer->id, 'assigned_by' => $designer->id, 'deadline' => '2026-11-03']);
+
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $this->actingAs($designer)->post("/tasks/{$task->id}/contents", [
+            'post_type' => 'post', 'images' => [\Illuminate\Http\UploadedFile::fake()->image('a.jpg')],
+        ])->assertRedirect();
+
+        $this->assertSame($this->smm->id, Content::firstOrFail()->approver_id);
+    }
 }

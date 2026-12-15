@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ContentController extends Controller
 {
-    /** Approvals list: approvers see theirs, view-all users see everything, Customers their brand */
+    /** Approvals list: approvers see theirs (+ brand SMMs their brands'), view-all users see everything, Customers their brand */
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -47,7 +47,7 @@ class ContentController extends Controller
             ->when($isCustomer, fn ($q) => $q
                 ->whereHas('task.item.calendar', fn ($c) => $c->where('client_id', $user->client_id))
                 ->whereIn('status', array_filter(ContentStatus::cases(), fn ($s) => $s->visibleToCustomer())))
-            ->when(! $isCustomer && ! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->where('approver_id', $user->id))
+            ->when(! $isCustomer && ! $user->hasPermission(Permission::ViewAllTasks), fn ($q) => $q->reviewableBy($user))
             ->when($user->brandLimit(), fn ($q, $ids) => $q->whereHas('task.item.calendar', fn ($c) => $c->whereIn('client_id', $ids)))
             ->when($request->client, fn ($q, $id) => $q->whereHas('task.item.calendar', fn ($c) => $c->where('client_id', $id)))
             ->when(PostType::tryFrom($request->string('format')->value()), fn ($q, $type) => $q->where('post_type', 'like', '%'.$type->value)) // also old "linkedin_post"
@@ -210,7 +210,7 @@ class ContentController extends Controller
     {
         // Already reviewed (double tap, an old tab, or a refresh) by its SMM / Admin: a popup instead of a 403 page
         $user = $request->user();
-        if (! $content->status->awaitingReview() && ($content->approver_id === $user->id || $user->isAdmin())) {
+        if (! $content->status->awaitingReview() && $content->reviewableBy($user)) {
             return redirect()->route('contents.show', $content)->with('popup', 'This post was already reviewed ('.$content->status->label().'). Nothing more to do here.');
         }
         Gate::authorize('review', $content);
@@ -555,16 +555,17 @@ class ContentController extends Controller
         return back()->withInput($draft)->with('status', 'AI caption ready. Check it, edit if needed, then Save caption.');
     }
 
-    /** Calendar creator if they can approve content, otherwise the first active SMM (Admin as last resort) */
+    /** The brand's SMM handles its posts start to end: brand SMM (the calendar's creator first), else the creator, else any SMM (Admin last) */
     private function defaultApprover(Task $task): ?int
     {
         $approvers = User::withPermission(Permission::ApproveContent);
         $calendar = $task->item->calendar;
         $brandTeam = DB::table('client_user')->where('client_id', $calendar->client_id)->pluck('user_id');
+        $brandSmms = $approvers->filter(fn ($u) => $u->role === Role::SocialMediaManager && $brandTeam->contains($u->id));
 
-        // calendar's creator, then the brand's SMM (Admin > Users > Brands), then any SMM
-        return $approvers->firstWhere('id', $calendar->created_by)?->id
-            ?? $approvers->first(fn ($u) => $u->role === Role::SocialMediaManager && $brandTeam->contains($u->id))?->id
+        return $brandSmms->firstWhere('id', $calendar->created_by)?->id
+            ?? $brandSmms->first()?->id
+            ?? $approvers->firstWhere('id', $calendar->created_by)?->id
             ?? $approvers->firstWhere('role', Role::SocialMediaManager)?->id
             ?? $approvers->first()?->id;
     }
