@@ -35,7 +35,9 @@
 </head>
 <body>
     <div class="bar">
-        <a href="{{ $backUrl ?? route('admin.billing.index', ['month' => ($backMonth ?? now())->format('Y-m')]) }}">Back</a>
+        @if (($backUrl ?? null) !== false)
+            <a href="{{ $backUrl ?? route('admin.billing.index', ['month' => ($backMonth ?? now())->format('Y-m')]) }}">Back</a>
+        @endif
         <button type="button" class="primary" onclick="this.disabled = true; downloadDocPdf(document.getElementById('doc'), @js($filename)).finally(() => this.disabled = false)">Download PDF</button>
         @if ($payUrl ?? null)
             <a href="{{ $payUrl }}" class="primary">Pay online</a>

@@ -25,6 +25,22 @@ class CustomerBillController extends Controller
         return view('office.receipt', ['payment' => $payment->load('invoice.client', 'invoice.payments'), 'backUrl' => route('dashboard')]);
     }
 
+    /** Signed link from the client's WhatsApp (no login) */
+    public function publicInvoice(Invoice $invoice): View
+    {
+        abort_unless((bool) $invoice->sent_at, 404);
+
+        return view('office.invoice', ['invoice' => $invoice->load(['client', 'payments']), 'backUrl' => false,
+            'payUrl' => \App\Support\OnlinePay::url($invoice)]);
+    }
+
+    public function publicReceipt(Payment $payment): View
+    {
+        abort_unless((bool) $payment->invoice->sent_at, 404);
+
+        return view('office.receipt', ['payment' => $payment->load('invoice.client', 'invoice.payments'), 'backUrl' => false]);
+    }
+
     private function authorizeClient(Request $request, Invoice $invoice): void
     {
         $user = $request->user();

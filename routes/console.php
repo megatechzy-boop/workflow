@@ -100,6 +100,13 @@ Artisan::command('billing:reminders', function () {
 })->purpose('Remind Customers about unpaid bills');
 Schedule::call(fn () => Artisan::call('billing:reminders'))->name('billing-reminders')->dailyAt('10:00');
 
+// Clients' own WhatsApp (App\Support\ClientWhatsApp): bill, payment, published post, files, onboarding, report on the 5th,
+// approval + Reel video reminders from 10 am. Never 22:00–09:00.
+Artisan::command('whatsapp:clients', function () {
+    $this->info(App\Support\ClientWhatsApp::run().' client WhatsApp message(s) sent.');
+})->purpose('Send the WhatsApp messages the app sends to clients by itself');
+Schedule::call(fn () => Artisan::call('whatsapp:clients'))->name('whatsapp-clients')->everyMinute()->withoutOverlapping();
+
 // Cloudflare R2 / Backblaze B2 (rules in App\Support\StorageRules): files move from this server to where they belong. Every minute, at most ~45 s of moving per run; --seconds=0 for the first big move.
 Artisan::command('storage:offload {--seconds=45}', function () {
     if (! App\Support\FileStore::r2Ready() && ! App\Support\FileStore::b2Ready()) {

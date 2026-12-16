@@ -65,7 +65,7 @@ class WhatsAppTemplates
             self::NO_REPLY => ['label' => 'No reply follow-up', 'category' => 'UTILITY', 'header' => null,
                 'body' => "Hi {{1}}, we are checking on your enquiry with {$biz} about {{2}}. Are you still interested? Reply YES and we will call you.",
                 'examples' => ['Asha', 'social media marketing']],
-        ];
+        ] + ClientWhatsApp::readyTemplates();
     }
 
     /**

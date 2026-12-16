@@ -25,6 +25,12 @@ class Content extends Model
                 $content->published_at = now();
             }
         });
+        // Live: the client gets the link on WhatsApp
+        static::saved(function (Content $content) {
+            if ($content->wasChanged('status') && $content->status === ContentStatus::Published) {
+                \App\Support\ClientWhatsApp::published($content);
+            }
+        });
     }
 
     /** "carousel" (new: one upload for all platforms) or legacy "linkedin_carousel" => PostType::Carousel */

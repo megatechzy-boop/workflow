@@ -69,7 +69,8 @@ class WhatsAppSendTest extends TestCase
         $made = collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/WABA1/message_templates'))->values();
         $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document', 'payment_reminder',
-            'missed_call', 'package_details', 'sales_proposal', 'meeting_confirmed', 'enquiry_follow_up'], $made->map(fn ($r) => $r['name'])->all());
+            'missed_call', 'package_details', 'sales_proposal', 'meeting_confirmed', 'enquiry_follow_up',
+            'bill_ready', 'payment_received', 'post_published', 'files_expiring', 'client_onboarding', 'report_ready', 'approval_pending', 'video_needed'], $made->map(fn ($r) => $r['name'])->all());
         // the sales PDFs carry a document header; each body has a sample per blank
         $this->assertSame('DOCUMENT', $made[6]['components'][0]['format']);
         $made->each(fn ($r) => $this->assertSame(substr_count(collect($r['components'])->firstWhere('type', 'BODY')['text'], '{{'),

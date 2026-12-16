@@ -202,6 +202,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   (not a duplicate; after the response), "Send reminder" on a follow-up still ahead (lead page + Follow-ups), "Send on WhatsApp" on an
   invoice / receipt (the browser's PDF to the client's phone: a plain PDF inside 24 h, else the bill template). The lead's WhatsApp button
   opens the app's chat for people with the inbox (others: wa.me). A template not approved yet = nothing auto-sent.
+  Clients' own WhatsApp (`App\Support\ClientWhatsApp`, table `client_messages`, `whatsapp:clients` every minute, to Clients > Edit phone, never
+  22:00–09:00, not internal brands; a template not approved = skipped, not kept; unsent after 48 h = skipped): new bill (on Send; signed `/bill/{id}`
+  link, no login: PDF, UPI QR, Pay online), payment received (signed `/receipt/{id}`), post Published (Instagram permalink, else Facebook link),
+  files to be deleted (with the 15-day notice), onboarding form (new client), monthly report on the 5th (app link, clients with a Customer login),
+  from 10 am (not Sunday): posts / calendar waiting for the Customer (daily) and "Video later" Reels (every 3 days). Templates in the ready list.
   A number that is Offline in WhatsApp Manager (#133010 "Account not registered") is linked with "Link WhatsApp Business app number"
   (Embedded Signup, `featureType` whatsapp_business_app_onboarding, config `WHATSAPP_SIGNUP_CONFIG_ID`; Meta allows it only for a Tech Provider app):
   the code's business token subscribes the account and asks for contacts + history at once; the page then says which WABA / phone IDs go in the `.env`.

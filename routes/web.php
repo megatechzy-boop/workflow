@@ -59,6 +59,9 @@ Route::post('webhooks/razorpay', [\App\Http\Controllers\PayController::class, 'w
 // A bill's "Pay online" page for the client (signed link from the bill / WhatsApp, no login)
 Route::get('pay/{invoice}', [\App\Http\Controllers\PayController::class, 'show'])->middleware('signed')->name('pay.show');
 Route::post('pay/{invoice}/order', [\App\Http\Controllers\PayController::class, 'order'])->middleware(['signed', 'throttle:20,1'])->name('pay.order');
+// A bill / receipt sent to the client on WhatsApp (signed link, no login; PDF download + UPI QR + Pay online)
+Route::get('bill/{invoice}', [\App\Http\Controllers\CustomerBillController::class, 'publicInvoice'])->middleware(['signed', 'throttle:60,1'])->name('bill.public');
+Route::get('receipt/{payment}', [\App\Http\Controllers\CustomerBillController::class, 'publicReceipt'])->middleware(['signed', 'throttle:60,1'])->name('receipt.public');
 Route::post('pay/{invoice}/done', [\App\Http\Controllers\PayController::class, 'done'])->middleware(['signed', 'throttle:20,1'])->name('pay.done');
 Route::post('webhooks/website-lead', [LeadController::class, 'website'])->middleware('throttle:30,1')->name('webhooks.website-lead');
 Route::get('enquiry', [LeadController::class, 'form'])->name('enquiry.form');

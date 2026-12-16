@@ -111,6 +111,7 @@ class Billing
         Notify::send(self::customers($invoice), 'New bill '.$invoice->number,
             '₹'.number_format($invoice->amount).' for '.($invoice->month ?? $invoice->invoice_date)->format('F Y').', due '.$invoice->due_date->format('d M').'. Pay by UPI or bank transfer.',
             route('my.invoice', $invoice));
+        ClientWhatsApp::billSent($invoice);
     }
 
     /** Daily: reminders (bell, push, email + WhatsApp) for sent, unpaid bills (not moved ones); returns how many bills got one */

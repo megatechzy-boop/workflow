@@ -38,6 +38,8 @@ class Client extends Model
     {
         // Every new client starts with its own copy of the default review reply templates
         static::created(fn (Client $client) => ReviewTemplates::copyDefaultsTo($client));
+        // ...and gets the onboarding form link on WhatsApp (when it has a phone number)
+        static::created(fn (Client $client) => \App\Support\ClientWhatsApp::newClient($client));
     }
 
     /** Ad account boosts are charged to (the client's own) */

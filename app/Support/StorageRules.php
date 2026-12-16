@@ -167,6 +167,7 @@ class StorageRules
             Notify::send($people, 'Files will be deleted soon',
                 "$count file(s) the Customer uploaded to {$client->name}'s Brand files will be deleted from $date (60 days after upload). Download the ones you need. The team can pin files to keep them.",
                 route('assets.index', ['client' => $clientId]));
+            ClientWhatsApp::filesExpiring($client, $count, $files->min('delete_after')->format('d M Y'));
             Asset::whereKey($files->modelKeys())->update(['delete_notice_at' => now()]);
         }
 

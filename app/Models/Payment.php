@@ -23,6 +23,7 @@ class Payment extends Model
         static::creating(fn (Payment $p) => $p->number ??= DocNumber::next('payments', config('business.receipt_start')));
         // Keep the invoice's paid date in step with what was received
         static::saved(fn (Payment $p) => $p->invoice->syncPaid());
+        static::created(fn (Payment $p) => \App\Support\ClientWhatsApp::paymentSaved($p)); // thank-you + receipt link on WhatsApp
         static::deleted(fn (Payment $p) => $p->invoice->syncPaid());
     }
 
