@@ -46,8 +46,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
-  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
-  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, Documents, WhatsApp.
+  Sales Executive menu: Home, Chat, Sales (Dashboard, My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
+  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Dashboard, Leads (all), Follow-ups, Documents, WhatsApp.
+  Sales > Dashboard (`/crm/dashboard`, `CrmDashboardController`): last 30 days vs the 30 before (new leads, Won + %, follow-ups today / missed;
+  Admin also money received from Billing receipts), leads-per-day dot chart, a tip from the numbers (no AI), open leads by stage, today's work,
+  recent activity, next 7 days' follow-ups, lead sources. Own leads for a Sales Executive; Admin everyone or one person.
   Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
   the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
   WhatsApp for sales (one company number): Admin can give a Sales Executive "WhatsApp inbox" (Roles or Users > Edit); they see, reply to and

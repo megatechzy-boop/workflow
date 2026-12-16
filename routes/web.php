@@ -25,6 +25,7 @@ use App\Http\Controllers\CustomerBillController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GbpPostController;
 use App\Http\Controllers\GoogleController;
+use App\Http\Controllers\CrmDashboardController;
 use App\Http\Controllers\CrmLeadController;
 use App\Http\Controllers\SalesDocumentController;
 use App\Http\Controllers\LeadController;
@@ -205,6 +206,7 @@ Route::middleware(['auth', 'permission:manage_clients'])->group(function () {
 
 // CRM: Sales Executives (own leads) and Admin (all leads, assigns)
 Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.')->group(function () {
+    Route::get('dashboard', CrmDashboardController::class)->name('dashboard');
     Route::get('leads', [CrmLeadController::class, 'index'])->name('leads.index');
     Route::get('leads/create', [CrmLeadController::class, 'create'])->name('leads.create');
     Route::post('leads', [CrmLeadController::class, 'store'])->name('leads.store');

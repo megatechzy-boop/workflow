@@ -42,7 +42,7 @@ class NavigationTest extends TestCase
 
         $this->assertSame([
             '' => ['Home', 'Chat'],
-            'Sales' => ['Leads', 'Follow-ups', 'Documents', 'WhatsApp'],
+            'Sales' => ['Dashboard', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp'],
             'Clients' => ['Clients', 'Reports'],
             'Content' => ['Calendars', 'Tasks', 'Approvals', 'Schedule', 'Assets'],
             'Marketing' => [
@@ -139,7 +139,7 @@ class NavigationTest extends TestCase
         Lead::create(['name' => 'New enquiry', 'phone' => '9999999999', 'needs' => [], 'goal' => 'More leads', 'status' => 'new']);
 
         $page = $this->actingAs($admin)->get('/dashboard')->assertOk();
-        $page->assertSeeInOrder(['Sales', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
+        $page->assertSeeInOrder(['Sales', 'Dashboard', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
             'Meta Ads', 'Ads', 'Team', 'Attendance', 'Accounts', 'Billing', 'Settings', 'Problem log']);
         $page->assertSee('<span x-show="!open" class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center" aria-label="1 waiting">1</span>', false);
         $this->assertSame(1, substr_count($page->getContent(), 'x-data="{ open: true }"')); // only the top items; Sales follows the saved choice

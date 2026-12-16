@@ -63,6 +63,7 @@ class Navigation
                 'crm.leads.index' => $mine()->where('status', 'new')->count(),
                 'crm.follow-ups.index' => $mine()->whereIn('status', Lead::OPEN)->where('next_follow_up_at', '<=', now()->endOfDay())->count(),
             ];
+            $add('Sales', 'Dashboard', 'crm.dashboard', 'report', 'crm.dashboard'); // not on the phone bar (under More)
             foreach (self::SALES_PAGES as $route => [$label, $icon]) {
                 if (Route::has($route)) {
                     $add('Sales', $route === 'crm.leads.index' && $user->isAdmin() ? 'Leads' : $label, $route, $icon,
