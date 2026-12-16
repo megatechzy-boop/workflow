@@ -49,7 +49,7 @@ class NavigationTest extends TestCase
                 'Social Media' => ['Comments', 'Meta leads', 'Reviews', 'GBP Posts', 'Review QR'],
                 'Meta Ads' => ['Ads', 'Audiences', 'Pixel'],
             ],
-            'Team' => ['Leaderboard', 'Attendance', 'Daily tasks'],
+            'Team' => ['Attendance', 'Daily tasks'],
             'Accounts' => ['Billing', 'Packages', 'Salary', 'Expenses'],
             'Settings' => ['Users', 'Roles', 'Facebook / IG', 'Google Business', 'WhatsApp', 'Review templates', 'Problem log', 'Storage', 'Payments'],
         ], $this->menu($admin));
@@ -65,9 +65,8 @@ class NavigationTest extends TestCase
     {
         $ops = $this->make(Role::Manager);
 
-        $this->assertSame(['', 'Sales', 'Clients', 'Content', 'Marketing', 'Team'], array_keys($this->menu($ops)));
+        $this->assertSame(['', 'Sales', 'Clients', 'Content', 'Marketing'], array_keys($this->menu($ops))); // no Leaderboard in any menu
         $this->assertSame(['WhatsApp'], $this->menu($ops)['Sales']); // the CRM is Admin + Sales Executives only
-        $this->assertSame(['Leaderboard'], $this->menu($ops)['Team']);
         $this->assertSame(['Home', 'Approvals', 'WhatsApp', 'Chat'], $this->tabs($ops));
 
         // Without the WhatsApp inbox: no WhatsApp item, Schedule stays in the tab bar
@@ -83,7 +82,6 @@ class NavigationTest extends TestCase
         DB::table('user_permissions')->insert(['user_id' => $ops->id, 'permission' => Permission::ManageUsers->value]);
 
         $this->assertSame(['Users'], $this->menu($ops)['Settings']); // Roles and the rest stay Admin only
-        $this->assertSame(['Leaderboard'], $this->menu($ops)['Team']);
     }
 
     public function test_social_media_manager_gets_no_sales_section(): void
@@ -98,7 +96,6 @@ class NavigationTest extends TestCase
                 'Social Media' => ['Comments', 'Meta leads', 'Reviews', 'GBP Posts', 'Review QR'],
                 'Meta Ads' => ['Ads', 'Audiences', 'Pixel'],
             ],
-            'Team' => ['Leaderboard'],
         ], $this->menu($smm));
         $this->assertSame(['Home', 'Schedule', 'Approvals', 'Chat'], $this->tabs($smm));
 
@@ -115,7 +112,6 @@ class NavigationTest extends TestCase
             $this->assertSame([
                 '' => ['Home', 'Chat'],
                 'Content' => ['Calendars', 'My Tasks', 'Schedule', 'Assets'],
-                'Team' => ['Leaderboard'],
             ], $this->menu($member), $role->value);
             $this->assertSame(['Home', 'Calendars', 'My Tasks', 'Chat'], $this->tabs($member));
         }
@@ -144,7 +140,7 @@ class NavigationTest extends TestCase
 
         $page = $this->actingAs($admin)->get('/dashboard')->assertOk();
         $page->assertSeeInOrder(['Sales', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
-            'Meta Ads', 'Ads', 'Team', 'Leaderboard', 'Accounts', 'Billing', 'Settings', 'Problem log']);
+            'Meta Ads', 'Ads', 'Team', 'Attendance', 'Accounts', 'Billing', 'Settings', 'Problem log']);
         $page->assertSee('<span x-show="!open" class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center" aria-label="1 waiting">1</span>', false);
         $this->assertSame(1, substr_count($page->getContent(), 'x-data="{ open: true }"')); // only the top items; Sales follows the saved choice
 

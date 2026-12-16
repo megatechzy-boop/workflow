@@ -81,7 +81,7 @@ class SalesExecutiveTest extends TestCase
         $this->actingAs($this->sales)->get('/enquiry')->assertOk(); // public pages stay open
     }
 
-    /** ['' => ['Home', 'Chat'], 'Sales' => [...], 'Team' => ['Leaderboard']] */
+    /** ['' => ['Home', 'Chat'], 'Sales' => [...]] */
     private function menu(User $user): array
     {
         return collect(Navigation::sections($user))->mapWithKeys(fn ($s) => [$s['name'] => collect($s['items'])->pluck('label')->all()])->all();
@@ -93,7 +93,7 @@ class SalesExecutiveTest extends TestCase
         $this->assertContains('calendars.index', collect(Navigation::items($smm))->pluck('route'));
         $this->assertNotContains('crm.leads.index', collect(Navigation::items($smm))->pluck('route'));
 
-        $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['My Leads', 'Follow-ups', 'Documents'], 'Team' => ['Leaderboard']], $this->menu($this->sales));
+        $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['My Leads', 'Follow-ups', 'Documents']], $this->menu($this->sales));
         $this->assertSame(['Home', 'My Leads', 'Follow-ups', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
 
         // Only the Sales Executive gets "My Leads": Admin sees all leads as "Leads"

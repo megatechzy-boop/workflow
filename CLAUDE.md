@@ -46,7 +46,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
-  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents), Team (Leaderboard);
+  Sales Executive menu: Home, Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
   phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Leads (all), Follow-ups, Documents, WhatsApp.
   Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
   the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
@@ -157,7 +157,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Reports (Monthly, Posting, Ads, Leads) per brand + month; numbers from Meta are cached 3 hours (`MetaInsights`).
 - Sidebar (`Navigation::items` / `sections`): Home, Chat, then sections with an icon, each folds away (kept per browser; the one with the open page
   starts open; a closed one shows its count): Sales (Leads, WhatsApp), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
-  Meta leads, Reviews, GBP Posts, Review QR · Meta Ads: Ads, Audiences, Pixel), Team, Accounts, Settings (Users, Roles, connections…). Only pages the role may open; no links to
+  Meta leads, Reviews, GBP Posts, Review QR · Meta Ads: Ads, Audiences, Pixel), Team (Admin: Attendance, Daily tasks; Leaderboard is in no menu, Home's "My points" card opens it), Accounts, Settings (Users, Roles, connections…). Only pages the role may open; no links to
   pages not built yet. The Customer keeps its own menu (Content + Social media). Phone bar: Admin / Ops Home, Approvals, WhatsApp, Chat, More.
 - Meta ads: Ads (optional saved audience; optional A/B test = 2 ad sets at half budget + Meta split test), Audiences
   (Page/IG engagers, website visitors, customer list hashed SHA-256, lookalike), Pixel (one per client, website code, custom conversions).

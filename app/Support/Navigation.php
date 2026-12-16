@@ -124,9 +124,7 @@ class Navigation
             $add(['Marketing', 'Meta Ads'], 'Pixel', 'ads.pixel', 'search', 'ads.pixel*');
         }
 
-        if (! $isCustomer) {
-            $add('Team', 'Leaderboard', 'leaderboard', 'trophy', 'leaderboard');
-        }
+        // Leaderboard is not in the menu (owner's rule); the page stays, Home's "My points" card opens it
         if ($user->isAdmin()) {
             $add('Team', 'Attendance', 'admin.attendance.index', 'calendar', 'admin.attendance.*');
             $add('Team', 'Daily tasks', 'admin.daily-tasks.index', 'check', 'admin.daily-tasks.*');
