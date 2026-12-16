@@ -18,6 +18,15 @@ class Attendance extends Model
         return ['date' => 'date', 'check_in_at' => 'datetime', 'check_out_at' => 'datetime'];
     }
 
+    /** Home card: today's row + this month's count per status */
+    public static function summary(User $user): array
+    {
+        return [
+            'today' => self::where('user_id', $user->id)->whereDate('date', today())->first(),
+            'month' => self::where('user_id', $user->id)->whereBetween('date', [now()->startOfMonth(), now()->endOfMonth()])->pluck('status')->countBy(),
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

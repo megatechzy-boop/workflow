@@ -19,8 +19,12 @@ use Illuminate\View\View;
 /** Home page: a few numbers per role, each linking to where the work is */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|\Illuminate\Http\RedirectResponse
     {
+        // Sales Executive: Home is the Sales Dashboard (owner's rule: one page)
+        if ($request->user()->isSalesExecutive()) {
+            return app(CrmDashboardController::class)($request);
+        }
         $user = $request->user();
         $cards = [];
         $awaiting = [ContentStatus::Submitted, ContentStatus::Resubmitted];
@@ -64,10 +68,7 @@ class DashboardController extends Controller
         }
 
         // Team: today's check-in and this month's attendance
-        $attendance = $user->role === Role::Client ? null : [
-            'today' => Attendance::where('user_id', $user->id)->whereDate('date', today())->first(),
-            'month' => Attendance::where('user_id', $user->id)->whereBetween('date', [now()->startOfMonth(), now()->endOfMonth()])->pluck('status')->countBy(),
-        ];
+        $attendance = $user->role === Role::Client ? null : Attendance::summary($user);
 
         $planner = $user->hasPermission(Permission::ViewAllTasks) || $user->hasPermission(Permission::ApproveContent);
 

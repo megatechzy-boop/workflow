@@ -42,8 +42,10 @@ class CrmDashboardTest extends TestCase
         LeadFollowUp::create(['lead_id' => $mine->id, 'assigned_to' => $this->sam->id, 'created_by' => $this->sam->id,
             'due_at' => now()->subDay(), 'type' => 'call']);
 
-        $this->actingAs($this->sam)->get(route('crm.dashboard'))->assertOk()
+        $this->actingAs($this->sam)->get(route('crm.dashboard'))->assertRedirect(route('dashboard')); // their Home
+        $this->actingAs($this->sam)->get(route('dashboard'))->assertOk()
             ->assertSee('Welcome back, Sam')
+            ->assertSee('Check in')
             ->assertSee('Ravi Kumar')
             ->assertDontSee('Tara Lead')
             ->assertSee('1 missed')
@@ -73,7 +75,7 @@ class CrmDashboardTest extends TestCase
     {
         $this->lead($this->tara, '9000000003', 'Tara Lead');
 
-        $this->actingAs($this->sam)->get(route('crm.dashboard', ['person' => $this->tara->id]))->assertOk()->assertDontSee('Tara Lead');
+        $this->actingAs($this->sam)->get(route('dashboard', ['person' => $this->tara->id]))->assertOk()->assertDontSee('Tara Lead');
     }
 
     public function test_others_cannot_open_it(): void

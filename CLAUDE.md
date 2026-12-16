@@ -46,11 +46,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `Permission::allowedFor`). Ops Manager is not used for the CRM: Admin sees all leads, assigns, imports and converts Won leads;
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
-  Sales Executive menu: Home, Chat, Sales (Dashboard, My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
-  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Dashboard, Leads (all), Follow-ups, Documents, WhatsApp.
+  Sales Executive menu: Home (= the Sales Dashboard, with check in / out), Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
+  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Dashboard, Leads (all), Follow-ups, Documents. WhatsApp sits above Chat (top of the menu, outside the sections) for everyone with the inbox.
   Sales > Dashboard (`/crm/dashboard`, `CrmDashboardController`): last 30 days vs the 30 before (new leads, Won + %, follow-ups today / missed;
   Admin also money received from Billing receipts), leads-per-day dot chart, a tip from the numbers (no AI), open leads by stage, today's work,
-  recent activity, next 7 days' follow-ups, lead sources. Own leads for a Sales Executive; Admin everyone or one person.
+  recent activity, next 7 days' follow-ups, lead sources. Own leads for a Sales Executive (it is their Home; `/crm/dashboard` sends them there); Admin everyone or one person.
   Every new lead goes through `App\Support\LeadIntake` (website `/enquiry` too): assigned to the least-loaded active Sales Executive, else Admin;
   the same number again is saved as a duplicate of the first lead (a Lost one opens again as New); added by hand, a repeat number is refused.
   WhatsApp for sales (one company number): Admin can give a Sales Executive "WhatsApp inbox" (Roles or Users > Edit); they see, reply to and
@@ -106,6 +106,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Packages (Admin > Packages, from the PDF): each client has one. Price only for Admin, roles with
   "See package prices" (Ops Manager by default) and the client's own Customer. Calendar page shows
   posts vs package quota; Designers/Editors see no services list.
+- Check-in first (owner's rule, `RequireCheckIn`, `business.check_in_gate`, off in tests except `CheckInGateTest`): every team member, Admin too
+  (not the Customer), opening any page before today's check-in goes to `/check-in` and after it on to that page. Not on Sundays, not on a day the
+  Admin already marked (half day / leave). Only page opens are stopped (no JSON calls, uploads, pictures).
 - Module 7 (Admin only): Attendance (team checks in on Home; Sundays off), Salary = monthly × paid
   days ÷ working days (half day ½, leave/no check-in 0), Billing (one bill per client per month at
   package price, due on the 5th, or one-off invoices), payments give receipts, Expenses + month profit.
@@ -158,8 +161,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   "Repeat" tag (same last-10-digit phone for the same client), search, "Follow-up today" filter (incl. missed),
   CSV export of the filtered list; `leads:followups` at 09:00 notifies brand SMMs + the Customer.
 - Reports (Monthly, Posting, Ads, Leads) per brand + month; numbers from Meta are cached 3 hours (`MetaInsights`).
-- Sidebar (`Navigation::items` / `sections`): Home, Chat, then sections with an icon, each folds away (kept per browser; the one with the open page
-  starts open; a closed one shows its count): Sales (Leads, WhatsApp), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
+- Sidebar (`Navigation::items` / `sections`): Home, WhatsApp (with the inbox), Chat, then sections with an icon, each folds away (kept per browser; the one with the open page
+  starts open; a closed one shows its count): Sales (Dashboard, Leads, Follow-ups, Documents), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
   Meta leads, Reviews, GBP Posts, Review QR · Meta Ads: Ads, Audiences, Pixel), Team (Admin: Attendance, Daily tasks; Leaderboard is in no menu, Home's "My points" card opens it), Accounts, Settings (Users, Roles, connections…). Only pages the role may open; no links to
   pages not built yet. The Customer keeps its own menu (Content + Social media). Phone bar: Admin / Ops Home, Approvals, WhatsApp, Chat, More.
 - Meta ads: Ads (optional saved audience; optional A/B test = 2 ad sets at half budget + Meta split test), Audiences

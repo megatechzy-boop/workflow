@@ -41,8 +41,8 @@ class NavigationTest extends TestCase
         $admin = $this->make(Role::Admin);
 
         $this->assertSame([
-            '' => ['Home', 'Chat'],
-            'Sales' => ['Dashboard', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp'],
+            '' => ['Home', 'WhatsApp', 'Chat'],
+            'Sales' => ['Dashboard', 'Leads', 'Follow-ups', 'Documents'],
             'Clients' => ['Clients', 'Reports'],
             'Content' => ['Calendars', 'Tasks', 'Approvals', 'Schedule', 'Assets'],
             'Marketing' => [
@@ -65,14 +65,15 @@ class NavigationTest extends TestCase
     {
         $ops = $this->make(Role::Manager);
 
-        $this->assertSame(['', 'Sales', 'Clients', 'Content', 'Marketing'], array_keys($this->menu($ops))); // no Leaderboard in any menu
-        $this->assertSame(['WhatsApp'], $this->menu($ops)['Sales']); // the CRM is Admin + Sales Executives only
+        $this->assertSame(['', 'Clients', 'Content', 'Marketing'], array_keys($this->menu($ops)));
+        $this->assertSame(['Home', 'WhatsApp', 'Chat'], $this->menu($ops)['']); // WhatsApp above Chat // no Leaderboard in any menu
+        $this->assertArrayNotHasKey('Sales', $this->menu($ops)); // the CRM is Admin + Sales Executives only
         $this->assertSame(['Home', 'Approvals', 'WhatsApp', 'Chat'], $this->tabs($ops));
 
         // Without the WhatsApp inbox: no WhatsApp item, Schedule stays in the tab bar
         DB::table('role_permissions')->where('role', Role::Manager->value)->where('permission', Permission::WhatsAppChat->value)->delete();
         $ops = $this->make(Role::Manager);
-        $this->assertArrayNotHasKey('Sales', $this->menu($ops));
+        $this->assertSame(['Home', 'Chat'], $this->menu($ops)['']);
         $this->assertSame(['Home', 'Schedule', 'Approvals', 'Chat'], $this->tabs($ops));
     }
 
@@ -101,7 +102,7 @@ class NavigationTest extends TestCase
 
         // A permission given to one person adds its section
         DB::table('user_permissions')->insert(['user_id' => $smm->id, 'permission' => Permission::WhatsAppChat->value]);
-        $this->assertSame(['WhatsApp'], $this->menu($smm->fresh())['Sales']);
+        $this->assertSame(['Home', 'WhatsApp', 'Chat'], $this->menu($smm->fresh())['']);
         $this->assertSame(['Home', 'Schedule', 'Approvals', 'Chat'], $this->tabs($smm->fresh())); // tab bar change is for Admin / Ops only
     }
 
@@ -139,7 +140,7 @@ class NavigationTest extends TestCase
         Lead::create(['name' => 'New enquiry', 'phone' => '9999999999', 'needs' => [], 'goal' => 'More leads', 'status' => 'new']);
 
         $page = $this->actingAs($admin)->get('/dashboard')->assertOk();
-        $page->assertSeeInOrder(['Sales', 'Dashboard', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
+        $page->assertSeeInOrder(['Home', 'WhatsApp', 'Chat', 'Sales', 'Dashboard', 'Leads', 'Follow-ups', 'Documents', 'Clients', 'Reports', 'Content', 'Calendars', 'Marketing', 'Social Media', 'Comments',
             'Meta Ads', 'Ads', 'Team', 'Attendance', 'Accounts', 'Billing', 'Settings', 'Problem log']);
         $page->assertSee('<span x-show="!open" class="min-w-[20px] px-1.5 rounded-full bg-accent-500 text-white text-xs text-center" aria-label="1 waiting">1</span>', false);
         $this->assertSame(1, substr_count($page->getContent(), 'x-data="{ open: true }"')); // only the top items; Sales follows the saved choice

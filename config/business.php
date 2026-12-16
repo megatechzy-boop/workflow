@@ -29,4 +29,7 @@ return [
         'Please quote invoice number when remitting funds.',
         'Please pay within 7 days from the date of invoice, overdue interest @ 14% will be charged on delayed payments.',
     ],
+
+    // Owner's rule: the team checks in before using the app (RequireCheckIn). Off in tests except the ones about it.
+    'check_in_gate' => (bool) env('CHECK_IN_GATE', true),
 ];

@@ -93,11 +93,12 @@ class SalesExecutiveTest extends TestCase
         $this->assertContains('calendars.index', collect(Navigation::items($smm))->pluck('route'));
         $this->assertNotContains('crm.leads.index', collect(Navigation::items($smm))->pluck('route'));
 
-        $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['Dashboard', 'My Leads', 'Follow-ups', 'Documents']], $this->menu($this->sales));
+        $this->assertSame(['' => ['Home', 'Chat'], 'Sales' => ['My Leads', 'Follow-ups', 'Documents']], $this->menu($this->sales));
         $this->assertSame(['Home', 'My Leads', 'Follow-ups', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
 
         // Only the Sales Executive gets "My Leads": Admin sees all leads as "Leads"
-        $this->assertSame(['Dashboard', 'Leads', 'Follow-ups', 'Documents', 'WhatsApp'], $this->menu($this->admin)['Sales']);
+        $this->assertSame(['Dashboard', 'Leads', 'Follow-ups', 'Documents'], $this->menu($this->admin)['Sales']);
+        $this->assertSame(['Home', 'WhatsApp', 'Chat'], $this->menu($this->admin)['']);
     }
 
     public function test_chat_only_the_all_team_group(): void

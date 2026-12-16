@@ -54,6 +54,10 @@ class Navigation
         };
 
         $add('', 'Home', 'dashboard', 'home', 'dashboard');
+        // WhatsApp sits above Chat, outside the Sections (owner's rule)
+        if ($user->hasPermission(Permission::WhatsAppChat)) {
+            $add('', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::visibleTo($user)->where('unread', '>', 0)->count());
+        }
         $add('', 'Chat', 'chat.index', 'chat', 'chat.*', array_sum(ChatMessage::unreadCounts($user)));
 
         // CRM: Admin sees all leads ("Leads"), a Sales Executive their own ("My Leads"); badges = new leads / follow-ups due by tonight
@@ -63,7 +67,9 @@ class Navigation
                 'crm.leads.index' => $mine()->where('status', 'new')->count(),
                 'crm.follow-ups.index' => $mine()->whereIn('status', Lead::OPEN)->where('next_follow_up_at', '<=', now()->endOfDay())->count(),
             ];
-            $add('Sales', 'Dashboard', 'crm.dashboard', 'report', 'crm.dashboard'); // not on the phone bar (under More)
+            if (! $user->isSalesExecutive()) { // a Sales Executive has it as Home
+                $add('Sales', 'Dashboard', 'crm.dashboard', 'report', 'crm.dashboard'); // not on the phone bar (under More)
+            }
             foreach (self::SALES_PAGES as $route => [$label, $icon]) {
                 if (Route::has($route)) {
                     $add('Sales', $route === 'crm.leads.index' && $user->isAdmin() ? 'Leads' : $label, $route, $icon,
@@ -71,9 +77,6 @@ class Navigation
                 }
             }
             $add('Sales', 'Documents', 'crm.documents.index', 'folder', 'crm.documents.*'); // not on the phone bar (under More)
-        }
-        if ($user->hasPermission(Permission::WhatsAppChat)) {
-            $add('Sales', 'WhatsApp', 'whatsapp.index', 'phone', ['whatsapp.index', 'whatsapp.show'], WhatsAppChat::visibleTo($user)->where('unread', '>', 0)->count());
         }
 
         if ($user->hasPermission(Permission::ManageClients)) {

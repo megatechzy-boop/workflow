@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attendance;
 use App\Models\Lead;
 use App\Models\LeadActivity;
 use App\Models\LeadFollowUp;
 use App\Models\Payment;
 use App\Support\LeadIntake;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -20,9 +22,13 @@ class CrmDashboardController extends Controller
 {
     public const DAYS = 30;
 
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
         $user = $request->user();
+        // A Sales Executive has it as Home (with check in / out)
+        if ($user->isSalesExecutive() && ! $request->routeIs('dashboard')) {
+            return redirect()->route('dashboard', $request->query());
+        }
         $people = $user->isAdmin() ? LeadIntake::people() : collect();
         $person = $user->isAdmin() && $people->contains('id', (int) $request->person) ? (int) $request->person : null;
 
@@ -74,6 +80,8 @@ class CrmDashboardController extends Controller
 
         return view('crm.dashboard', [
             'user' => $user, 'people' => $people, 'person' => $person,
+            'attendance' => $request->routeIs('dashboard') ? Attendance::summary($user) : null,
+            'route' => $request->routeIs('dashboard') ? 'dashboard' : 'crm.dashboard',
             'cards' => [
                 'new' => [$newNow, $newBefore],
                 'won' => [$wonNow, $wonBefore, $newNow ? (int) round($wonNow * 100 / $newNow) : 0],

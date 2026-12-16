@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\LogoutInactiveUser::class,
             \App\Http\Middleware\RestrictSalesExecutive::class,
+            \App\Http\Middleware\RequireCheckIn::class, // owner's rule: check in before using the app (not Sundays, not the Customer)
             \App\Http\Middleware\UploadRedirectAsJson::class,
             \App\Http\Middleware\SecurityHeaders::class,
         ]);

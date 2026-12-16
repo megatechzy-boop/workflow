@@ -23,7 +23,22 @@ class AttendanceController extends Controller
         $day->status = 'present';
         $day->save();
 
-        return back()->with('status', 'Checked in at '.$day->check_in_at->format('h:i A').'.');
+        $done = 'Checked in at '.$day->check_in_at->format('h:i A').'.';
+
+        // From the check-in screen: on to the page they were opening
+        return $request->boolean('gate') ? redirect()->intended(route('dashboard'))->with('status', $done) : back()->with('status', $done);
+    }
+
+    /** Check-in screen (RequireCheckIn sends here until today's check-in) */
+    public function gate(Request $request): View|RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user->role === Role::Client, 403);
+        if (today()->isSunday() || Attendance::where('user_id', $user->id)->whereDate('date', today())->exists()) {
+            return redirect()->intended(route('dashboard'));
+        }
+
+        return view('attendance.gate', ['attendance' => Attendance::summary($user), 'user' => $user]);
     }
 
     public function checkOut(Request $request): RedirectResponse

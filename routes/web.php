@@ -168,6 +168,7 @@ Route::middleware('auth')->group(function () {
     Route::post('assets/{asset}/pin', [AssetController::class, 'pin'])->name('assets.pin');
     Route::delete('assets/{asset}', [AssetController::class, 'destroy'])->name('assets.destroy');
 
+    Route::get('check-in', [AttendanceController::class, 'gate'])->name('attendance.gate');
     Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.checkIn');
     Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.checkOut');
     Route::post('daily-tasks/{dailyTask}/done', [\App\Http\Controllers\DailyTaskCheckController::class, 'store'])->name('daily-tasks.done');

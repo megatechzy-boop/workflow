@@ -17,7 +17,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 @if ($user->isAdmin())
-                    <form method="GET" action="{{ route('crm.dashboard') }}">
+                    <form method="GET" action="{{ route($route) }}">
                         <select name="person" onchange="this.form.submit()" aria-label="Sales person" class="min-h-[44px] rounded-xl border-gray-200 text-sm">
                             <option value="">Whole team</option>
                             @foreach ($people as $p)
@@ -33,6 +33,12 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+            @if (session('status'))
+                <div class="p-3 rounded bg-green-50 text-green-800 text-sm">{{ session('status') }}</div>
+            @endif
+            @if ($attendance)
+                @include('attendance._card', ['attendance' => $attendance])
+            @endif
 
             {{-- Cards --}}
             <div class="grid grid-cols-2 {{ $money ? 'xl:grid-cols-4' : 'lg:grid-cols-3' }} gap-3 sm:gap-4">
@@ -104,7 +110,7 @@
                         <h3 class="font-semibold text-gray-900">Open leads</h3>
                         <div class="flex flex-wrap gap-1 text-sm">
                             @foreach (['all' => 'All'] + array_intersect_key(\App\Models\Lead::STATUSES, array_flip(\App\Models\Lead::OPEN)) as $key => $label)
-                                <a href="{{ route('crm.dashboard', array_filter(['stage' => $key === 'all' ? null : $key, 'person' => $person])) }}"
+                                <a href="{{ route($route, array_filter(['stage' => $key === 'all' ? null : $key, 'person' => $person])) }}"
                                    class="px-2.5 py-1 rounded-lg {{ $stage === $key ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-gray-500 hover:text-gray-800' }}">
                                     {{ $label }} <span class="text-xs text-gray-400">{{ $key === 'all' ? $stageCounts->sum() : ($stageCounts[$key] ?? 0) }}</span></a>
                             @endforeach
