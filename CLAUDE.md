@@ -207,6 +207,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   link, no login: PDF, UPI QR, Pay online), payment received (signed `/receipt/{id}`), post Published (Instagram permalink, else Facebook link),
   files to be deleted (with the 15-day notice), onboarding form (new client), monthly report on the 5th (app link, clients with a Customer login),
   from 10 am (not Sunday): posts / calendar waiting for the Customer (daily) and "Video later" Reels (every 3 days). Templates in the ready list.
+  Settings > WhatsApp "Spend" (`WhatsAppSpend`): this + last month from Meta's `pricing_analytics` (paid / free per category, before GST,
+  1–2 days late, cached 3 h) and this month's automatic client messages per client (~₹ = count × the month's Utility price per message).
   A number that is Offline in WhatsApp Manager (#133010 "Account not registered") is linked with "Link WhatsApp Business app number"
   (Embedded Signup, `featureType` whatsapp_business_app_onboarding, config `WHATSAPP_SIGNUP_CONFIG_ID`; Meta allows it only for a Tech Provider app):
   the code's business token subscribes the account and asks for contacts + history at once; the page then says which WABA / phone IDs go in the `.env`.

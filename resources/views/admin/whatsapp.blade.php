@@ -31,6 +31,69 @@
             </div>
 
             @if ($ready)
+                {{-- What Meta charged (pricing_analytics) + the app's automatic client messages --}}
+                <div class="card p-4 space-y-4">
+                    <div>
+                        <h3 class="font-semibold text-gray-900">Spend</h3>
+                        <p class="text-xs text-gray-500">From Meta, before GST. Meta's numbers come 1–2 days late. The real bill: Meta Business Suite &gt; Billing.</p>
+                    </div>
+                    @if ($spendError)
+                        <p class="text-sm text-red-700">Meta said: {{ $spendError }}</p>
+                    @endif
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        @foreach ($spend as $label => $s)
+                            @php($money = fn ($v) => ($s['currency'] === 'INR' ? '₹' : $s['currency'].' ').number_format($v, 2))
+                            <div class="rounded-xl border border-gray-200 p-3 space-y-2">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ $label }}</p>
+                                <p class="text-2xl font-bold text-gray-900 tabular-nums">{{ $money($s['cost']) }}</p>
+                                <p class="text-sm text-gray-600">{{ number_format($s['paid']) }} paid · {{ number_format($s['free']) }} free {{ str('message')->plural($s['paid'] + $s['free']) }}</p>
+                                @if ($s['categories'])
+                                    <table class="w-full text-sm">
+                                        <thead><tr class="text-left text-xs text-gray-500"><th class="font-medium py-1">Type</th><th class="font-medium text-right">Paid</th><th class="font-medium text-right">Free</th><th class="font-medium text-right">Cost</th></tr></thead>
+                                        <tbody class="divide-y divide-gray-100">
+                                            @foreach ($s['categories'] as $category => $row)
+                                                <tr class="{{ $category === 'Marketing' && $row['paid'] ? 'text-amber-700' : 'text-gray-800' }}">
+                                                    <td class="py-1">{{ $category }}</td>
+                                                    <td class="text-right tabular-nums">{{ $row['paid'] }}</td>
+                                                    <td class="text-right tabular-nums">{{ $row['free'] }}</td>
+                                                    <td class="text-right tabular-nums">{{ $money($row['cost']) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                @else
+                                    <p class="text-sm text-gray-500">No messages yet.</p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="space-y-2">
+                        <p class="text-sm font-semibold text-gray-900">Automatic messages to clients this month</p>
+                        @if ($perClient->isEmpty())
+                            <p class="text-sm text-gray-500">None sent yet this month.</p>
+                        @else
+                            <ul class="divide-y divide-gray-100 text-sm">
+                                @foreach ($perClient as $row)
+                                    <li class="py-2 flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <p class="font-medium text-gray-900 truncate">{{ $row['client'] }}</p>
+                                            <p class="text-xs text-gray-500">{{ collect($row['kinds'])->map(fn ($n, $k) => $n.' '.$k)->implode(' · ') }}</p>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <p class="tabular-nums text-gray-900">{{ $row['count'] }}</p>
+                                            <p class="text-xs text-gray-500 tabular-nums">~₹{{ number_format($row['cost'], 2) }}</p>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <p class="text-xs text-gray-500">An estimate (messages × this month's Utility price): Meta does not split the bill per client. Payment reminders and messages sent by hand are not in this list.</p>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            @if ($ready)
                 <div class="card p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="font-semibold text-gray-900">Message templates</h3>
