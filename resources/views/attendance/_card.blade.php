@@ -1,5 +1,6 @@
 {{-- Today's check in / out + this month's count (Home, Sales Dashboard, the check-in screen) --}}
 @php($today = $attendance['today'])
+@if (! $today?->check_in_at) {{-- after check-in it lives next to Log out (attendance._line) --}}
 <div class="card p-4 max-w-md">
     <div class="flex items-center justify-between">
         <div class="font-semibold text-gray-900">{{ now()->format('D, d M') }}</div>
@@ -21,10 +22,6 @@
             @if (! empty($gate))<input type="hidden" name="gate" value="1">@endif
             <button class="w-full py-2.5 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold">Check in</button>
         </form>
-    @elseif (! $today->check_out_at)
-        <form method="POST" action="{{ route('attendance.checkOut') }}" class="mt-3">
-            @csrf
-            <button class="w-full py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700">Check out</button>
-        </form>
     @endif
 </div>
+@endif

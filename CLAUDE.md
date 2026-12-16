@@ -109,6 +109,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Check-in first (owner's rule, `RequireCheckIn`, `business.check_in_gate`, off in tests except `CheckInGateTest`): every team member, Admin too
   (not the Customer), opening any page before today's check-in goes to `/check-in` and after it on to that page. Not on Sundays, not on a day the
   Admin already marked (half day / leave). Only page opens are stopped (no JSON calls, uploads, pictures).
+  After check-in the big card goes; "In 12:11 PM · Check out" sits next to Log out (sidebar + phone More, `attendance/_line`).
 - Module 7 (Admin only): Attendance (team checks in on Home; Sundays off), Salary = monthly × paid
   days ÷ working days (half day ½, leave/no check-in 0), Billing (one bill per client per month at
   package price, due on the 5th, or one-off invoices), payments give receipts, Expenses + month profit.

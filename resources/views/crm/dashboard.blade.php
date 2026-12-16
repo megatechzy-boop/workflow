@@ -9,10 +9,13 @@
         $height = min(160, max(72, (int) ceil($max / $per) * 16 + 24)); // chart only as tall as it needs
         $inr = fn ($n) => '₹'.number_format($n, 0, '.', ',');
     @endphp
+    @php($welcome = 'Welcome back, '.\Illuminate\Support\Str::before($user->name, ' '))
+    {{-- Laptop: the welcome sits on the date line at the top; phone: here (no room up there) --}}
+    <x-slot name="greeting">{{ $welcome }}</x-slot>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="font-bold text-2xl text-gray-900 tracking-tight">Welcome back, {{ \Illuminate\Support\Str::before($user->name, ' ') }}</h2>
+                <h2 class="lg:hidden font-bold text-2xl text-gray-900 tracking-tight">{{ $welcome }}</h2>
                 <p class="text-sm text-gray-500">Your sales overview for the last {{ \App\Http\Controllers\CrmDashboardController::DAYS }} days.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">

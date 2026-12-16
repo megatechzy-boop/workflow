@@ -71,6 +71,7 @@
                         <span class="block text-xs text-gray-500">{{ auth()->user()->role->label() }}</span>
                     </span>
                 </a>
+                @include('attendance._line')
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button class="w-full flex items-center gap-3 px-3 py-2 mt-1 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
@@ -88,7 +89,7 @@
                         <x-application-logo class="w-8 h-auto" />
                         <span class="font-bold tracking-tight">Mega<span class="text-brand-600">Techzy</span></span>
                     </a>
-                    <div class="hidden lg:block text-sm text-gray-500">{{ now()->format('l, d M Y') }}</div>
+                    <div class="hidden lg:block text-sm text-gray-500">@isset($greeting)<span class="font-semibold text-gray-900">{{ $greeting }}</span> · @endisset{{ now()->format('l, d M Y') }}</div>
                     <div class="flex items-center gap-1">
                         @include('layouts._bell')
                     </div>
@@ -187,6 +188,7 @@
                     @endforeach
                 </div>
                 <div class="mt-3">@include('layouts._theme-toggle')</div>
+                @include('attendance._line', ['class' => 'mt-3 rounded-2xl bg-gray-50 py-2'])
                 <form method="POST" action="{{ route('logout') }}" class="mt-3">
                     @csrf
                     <button class="w-full py-3 rounded-2xl bg-gray-100 text-sm font-semibold text-gray-700">Log out</button>
