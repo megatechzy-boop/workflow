@@ -292,7 +292,7 @@ document.addEventListener('change', (e) => {
     const input = e.target;
     const form = input.form;
     if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !form || form.enctype !== 'multipart/form-data'
-        || 'noProgress' in form.dataset) return;
+        || 'noProgress' in form.dataset || input.classList.contains('sr-only')) return; // a button that uploads at once: the card says it
     let hint = form.querySelector('[data-upload-hint]');
     const picked = [...form.querySelectorAll('input[type=file]')].some((i) => i.files.length);
     if (!picked) { hint?.remove(); return; }

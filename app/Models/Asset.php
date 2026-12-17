@@ -32,6 +32,12 @@ class Asset extends Model
     }
 
     /** Pin a Customer's upload: Admin or a team member of the brand, not the Customer */
+    /** "Post" picker on a file: the team that plans posts (not Designers / Editors, not the Customer) */
+    public function canLink(User $user): bool
+    {
+        return $user->role !== Role::Client && ! $user->role->isCreator() && self::canAccessBrand($user, $this->client_id);
+    }
+
     public function canPin(User $user): bool
     {
         return $this->fromCustomer() && $user->role !== Role::Client && self::canAccessBrand($user, $this->client_id);

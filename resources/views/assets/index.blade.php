@@ -96,7 +96,22 @@
                             @elseif ($asset->delete_after)
                                 <div class="{{ $asset->delete_after->lte(now()->addDays(\App\Models\Asset::NOTICE_DAYS)) ? 'text-red-600' : 'text-gray-500' }}">Deletes on {{ $asset->delete_after->format('d M Y') }}</div>
                             @endif
-                            @if ($asset->item)
+                            @if ($asset->canLink(auth()->user()) && $linkRows->isNotEmpty())
+                                <form method="POST" action="{{ route('assets.link', $asset) }}">
+                                    @csrf @method('PATCH')
+                                    <label class="sr-only" for="post-{{ $asset->id }}">Post for {{ $asset->original_name }}</label>
+                                    <select id="post-{{ $asset->id }}" name="calendar_item_id" onchange="this.form.requestSubmit()"
+                                        class="w-full border-gray-300 rounded-lg text-xs py-1 {{ $asset->item ? 'text-purple-700' : 'text-gray-600' }}">
+                                        <option value="">Not for a post</option>
+                                        @if ($asset->item && ! $linkRows->contains($asset->item))
+                                            <option value="{{ $asset->item->id }}" selected>Post: {{ $asset->item->post_date?->format('d M') ?? 'no date' }}</option>
+                                        @endif
+                                        @foreach ($linkRows as $row)
+                                            <option value="{{ $row->id }}" @selected($asset->calendar_item_id === $row->id)>Post: {{ $row->post_date?->format('d M') }} · {{ $row->typeLabel() }}{{ $row->creative_copy ? ' · '.\Illuminate\Support\Str::limit($row->creative_copy, 25) : '' }}</option>
+                                        @endforeach
+                                    </select>
+                                </form>
+                            @elseif ($asset->item)
                                 <div class="text-purple-700">Post: {{ $asset->item->post_date?->format('d M') ?? 'no date' }}</div>
                             @endif
                         </div>

@@ -138,6 +138,10 @@
                 </section>
             @endif
 
+            @if ($customerTodo)
+                @include('dashboard._customer-todo', $customerTodo)
+            @endif
+
             {{-- 1. Today's work: what needs this person now --}}
             @if ($todo !== [] || ! auth()->user()->hasRole('client'))
                 <section class="card overflow-hidden">

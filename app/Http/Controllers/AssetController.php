@@ -77,7 +77,14 @@ class AssetController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        return view('assets.index', compact('brands', 'client', 'assets', 'folders', 'folder', 'kinds', 'kind'));
+        // Team: the brand's posts (last month to 2 months ahead) to put a file under ("Post" picker)
+        $user = $request->user();
+        $linkRows = $user->role !== Role::Client && ! $user->role->isCreator()
+            ? CalendarItem::with('calendar')->whereHas('calendar', fn ($q) => $q->where('client_id', $client->id)->where('status', '!=', \App\Enums\CalendarStatus::Draft))
+                ->whereBetween('post_date', [today()->subMonth()->startOfMonth(), today()->addMonths(2)->endOfMonth()])->orderBy('post_date')->get()
+            : collect();
+
+        return view('assets.index', compact('brands', 'client', 'assets', 'folders', 'folder', 'kinds', 'kind', 'linkRows'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -190,6 +197,24 @@ class AssetController extends Controller
         $asset->update(['original_name' => mb_substr($name, 0, 240).$asset->extension()]);
 
         return back()->with('status', 'File renamed.');
+    }
+
+    /** Team puts a file under a post (or takes it off): it then shows in that calendar row and on its task */
+    public function link(Request $request, Asset $asset): RedirectResponse
+    {
+        abort_unless($asset->canLink($request->user()), 403);
+        $itemId = $request->validate(['calendar_item_id' => ['nullable', 'integer', 'exists:calendar_items,id']])['calendar_item_id'] ?? null;
+        $item = $itemId ? CalendarItem::with(['calendar', 'task.assignee'])->find($itemId) : null;
+        abort_if($item && $item->calendar->client_id !== $asset->client_id, 422);
+
+        $asset->update(['calendar_item_id' => $item?->id]);
+        if ($item?->task?->assignee) {
+            Notify::send([$item->task->assignee], 'File added for a post',
+                $request->user()->name.' added "'.$asset->original_name.'" to the '.$item->post_date?->format('d M').' post of '.$item->calendar->client->name.'.',
+                route('tasks.show', $item->task));
+        }
+
+        return back()->with('status', $item ? 'File added to the '.($item->post_date?->format('d M') ?? 'undated').' post.' : 'File taken off the post.');
     }
 
     /** The uploader or an Admin can delete */

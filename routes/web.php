@@ -168,6 +168,7 @@ Route::middleware('auth')->group(function () {
     Route::get('assets/{asset}/thumb', [\App\Http\Controllers\VideoThumbController::class, 'showAsset'])->name('assets.thumb');
     Route::post('assets/{asset}/thumb', [\App\Http\Controllers\VideoThumbController::class, 'storeAsset'])->name('assets.thumb.store');
     Route::patch('assets/{asset}', [AssetController::class, 'rename'])->name('assets.rename');
+    Route::patch('assets/{asset}/post', [AssetController::class, 'link'])->name('assets.link');
     Route::post('assets/{asset}/pin', [AssetController::class, 'pin'])->name('assets.pin');
     Route::delete('assets/{asset}', [AssetController::class, 'destroy'])->name('assets.destroy');
 
