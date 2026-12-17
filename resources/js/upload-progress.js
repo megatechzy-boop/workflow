@@ -286,6 +286,24 @@ const failMessage = (status) => (status === 413 ? 'File is too big for the serve
     : status >= 400 ? 'Upload failed (' + status + '). Please try again.'
     : 'Uploaded. Reload the page to see it.');
 
+// Said before the upload starts too: once a file is picked, a line under it (the progress card says it again)
+const HINT = 'Keep this page open until the upload reaches 100%: do not switch tab or app, and do not lock the phone.';
+document.addEventListener('change', (e) => {
+    const input = e.target;
+    const form = input.form;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !form || form.enctype !== 'multipart/form-data'
+        || 'noProgress' in form.dataset) return;
+    let hint = form.querySelector('[data-upload-hint]');
+    const picked = [...form.querySelectorAll('input[type=file]')].some((i) => i.files.length);
+    if (!picked) { hint?.remove(); return; }
+    if (hint) return;
+    hint = document.createElement('p');
+    hint.dataset.uploadHint = '';
+    hint.className = 'mt-2 text-xs font-medium text-amber-700';
+    hint.textContent = HINT;
+    input.insertAdjacentElement('afterend', hint);
+});
+
 document.addEventListener('submit', async (e) => {
     const form = e.target;
     if (e.defaultPrevented || form.enctype !== 'multipart/form-data' || 'noProgress' in form.dataset) return;
