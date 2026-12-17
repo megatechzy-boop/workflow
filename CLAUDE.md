@@ -79,7 +79,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `crm:delete-old` at 03:30 deletes a lead 2 years after the last enquiry of its number (with its repeats, history, follow-ups),
   never one made client or Won.
 - Customer's Home "Your to-do" (`DashboardController::customerTodo`, `dashboard/_customer-todo`): posts to review (Review), calendars to check,
-  "Video later" Reels (Upload video straight into that row, then Approve = its task), and the next 15 days' posts (+ Add files into that row).
+  "Video later" Reels (Upload reel: the video straight into that row, then Approve = its task). Only these three (owner's rule).
   Team (not Designers / Editors, not the Customer) puts any Brand file under a post with the "Post" picker on Assets (`assets.link`; the row's
   Designer / Editor is told), for files the Customer sent to Brand files.
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;

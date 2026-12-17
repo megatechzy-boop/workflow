@@ -50,9 +50,9 @@ class CustomerTodoTest extends TestCase
 
         $this->actingAs($this->customer)->get('/dashboard')->assertOk()
             ->assertSee('Your to-do')
-            ->assertSee('20 Dec · Instagram Reel · Shop tour')->assertSee('Upload video')->assertSee('Upload it, then approve.')
-            ->assertSee('14 Dec · Instagram Post · Winter offer')->assertSee('+ Add files')
-            ->assertSee('Calendar · January 2027')->assertSee('Check calendar')
+            ->assertSee('20 Dec · Instagram Reel · Shop tour')->assertSee('Upload reel')->assertSee('Upload it, then approve.')
+            ->assertDontSee('Winter offer')->assertDontSee('+ Add files') // only Reels, calendars and posts to approve
+            ->assertSee('Calendar · January 2027')->assertSee('Approve calendar')
             ->assertDontSee('Too far ahead')->assertDontSee('Not yours');
 
         // A file sent from Home goes into that row; then the Reel can be approved from Home, which makes its task

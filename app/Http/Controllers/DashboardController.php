@@ -89,8 +89,8 @@ class DashboardController extends Controller
     }
 
     /**
-     * Customer's "Your to-do" on Home, each with its own button: Reels waiting for their video (Upload video, then Approve),
-     * posts of the next 15 days (Add files: straight into that calendar row), calendars to check, posts to approve.
+     * Customer's "Your to-do" on Home (owner: only these three), each with its button: Reels waiting for their video
+     * (Upload video, then Approve), calendars to approve, finished posts / carousels / reels to approve.
      */
     private function customerTodo($user): array
     {
@@ -98,17 +98,12 @@ class DashboardController extends Controller
         $video = CalendarItem::with(['calendar', 'assets'])->where('client_status', 'later')->whereDoesntHave('task')
             ->whereHas('calendar', fn ($q) => $mine($q)->where('status', CalendarStatus::ClientApproved))
             ->orderBy('post_date')->limit(20)->get();
-        $upcoming = CalendarItem::with(['calendar', 'assets'])->whereBetween('post_date', [today(), today()->addDays(15)])
-            ->whereHas('calendar', fn ($q) => $mine($q)->whereIn('status', [CalendarStatus::ApproverApproved, CalendarStatus::ClientApproved]))
-            ->whereNotIn('id', $video->modelKeys())
-            ->whereDoesntHave('task.contents', fn ($q) => $q->where('status', ContentStatus::Published))
-            ->orderBy('post_date')->limit(15)->get();
         $calendars = Calendar::where('client_id', $user->client_id)->where('status', CalendarStatus::ApproverApproved)
             ->withCount(['items as open_rows' => fn ($q) => $q->whereNull('client_status')])->orderBy('month')->get();
         $review = Content::with('task.item')->where('status', ContentStatus::ClientReview)
             ->whereHas('task.item.calendar', $mine)->oldest('updated_at')->limit(15)->get();
 
-        return compact('video', 'upcoming', 'calendars', 'review');
+        return compact('video', 'calendars', 'review');
     }
 
     /** "Today's work": [label, detail, badge, badge colour, url] — own tasks, content to review, team's late tasks */
