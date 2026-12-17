@@ -49,6 +49,15 @@ return [
         'api' => env('RAZORPAY_API_URL', 'https://api.razorpay.com/v1'), // a local demo may point it elsewhere
     ],
 
+    // Shared sales@ mailbox: read over IMAP, sent with the "sales" mailer (config/mail.php); password only in the server .env
+    'sales_mail' => [
+        'host' => env('SALES_MAIL_HOST', 'mail.megatechzy.com'),
+        'imap_port' => (int) env('SALES_MAIL_IMAP_PORT', 993),
+        'username' => env('SALES_MAIL_USERNAME'),
+        'password' => env('SALES_MAIL_PASSWORD'),
+        'name' => env('SALES_MAIL_NAME', 'Mega Techzy Sales'),
+    ],
+
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN'),
         'waba_id' => env('WHATSAPP_WABA_ID'),

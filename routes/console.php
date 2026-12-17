@@ -100,6 +100,18 @@ Artisan::command('billing:reminders', function () {
 })->purpose('Remind Customers about unpaid bills');
 Schedule::call(fn () => Artisan::call('billing:reminders'))->name('billing-reminders')->dailyAt('10:00');
 
+// Sales > Email: new mails of the shared sales@ Inbox (App\Support\SalesEmails), every 2 minutes
+Artisan::command('mail:sales', function () {
+    $this->info(App\Support\SalesEmails::sync().' new sales email(s).');
+})->purpose('Fetch new mails of the shared sales@ mailbox');
+Schedule::call(function () {
+    try {
+        Artisan::call('mail:sales');
+    } catch (Throwable $e) { // mailbox down / password changed: Settings > Problem log, once per problem
+        App\Support\ProblemLog::record('background', 'Sales email: inbox not read', mb_substr($e->getMessage(), 0, 300), null, null, 'sales-mail-sync');
+    }
+})->name('mail-sales')->everyTwoMinutes()->withoutOverlapping();
+
 // Clients' own WhatsApp (App\Support\ClientWhatsApp): bill, payment, published post, files, onboarding, report on the 5th,
 // approval + Reel video reminders from 10 am. Never 22:00–09:00.
 Artisan::command('whatsapp:clients', function () {

@@ -25,6 +25,13 @@
                         <x-icon name="phone" class="w-4 h-4" /> Call {{ $lead->phone }}</a>
                     <a href="{{ $lead->whatsappUrl() }}" @if (! $lead->opensInbox()) target="_blank" rel="noopener" @endif class="flex-1 px-4 min-h-[44px] rounded-xl bg-green-50 text-green-800 text-sm font-semibold inline-flex items-center justify-center gap-2">
                         <x-icon name="chat" class="w-4 h-4" /> WhatsApp</a>
+                    @if ($lead->email && auth()->user()->hasPermission(App\Enums\Permission::SalesEmail))
+                        {{-- Sales > Email: this lead's conversation (or a new email) from sales@ --}}
+                        @php($mails = App\Models\SalesEmail::where('contact_email', strtolower($lead->email))->count())
+                        <a href="{{ $mails ? route('crm.email.show', ['address' => strtolower($lead->email)]) : route('crm.email.create', ['lead' => $lead->id]) }}"
+                           class="flex-1 px-4 min-h-[44px] rounded-xl bg-blue-50 text-blue-800 text-sm font-semibold inline-flex items-center justify-center gap-2">
+                            <x-icon name="mail" class="w-4 h-4" /> Email{{ $mails ? ' ('.$mails.')' : '' }}</a>
+                    @endif
                 </div>
                 @php($salesDocs = App\Models\SalesDocument::orderBy('folder')->orderBy('title')->get())
                 @if ($salesDocs->isNotEmpty())

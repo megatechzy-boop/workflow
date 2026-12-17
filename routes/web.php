@@ -208,6 +208,15 @@ Route::middleware(['auth', 'permission:manage_clients'])->group(function () {
     Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
 });
 
+// Sales > Email: the shared sales@ mailbox (Admin + people with "Sales email")
+Route::middleware(['auth', 'permission:sales_email'])->prefix('crm/email')->name('crm.email.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\SalesEmailController::class, 'index'])->name('index');
+    Route::get('new', [\App\Http\Controllers\SalesEmailController::class, 'create'])->name('create');
+    Route::post('/', [\App\Http\Controllers\SalesEmailController::class, 'send'])->middleware('throttle:20,1')->name('send');
+    Route::get('file/{email}/{index}', [\App\Http\Controllers\SalesEmailController::class, 'file'])->whereNumber('index')->name('file');
+    Route::get('with/{address}', [\App\Http\Controllers\SalesEmailController::class, 'show'])->where('address', '[^/]+')->name('show');
+});
+
 // CRM: Sales Executives (own leads) and Admin (all leads, assigns)
 Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.')->group(function () {
     Route::get('dashboard', CrmDashboardController::class)->name('dashboard');

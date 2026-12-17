@@ -49,6 +49,18 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        // The shared sales@ mailbox (Sales > Email, App\Support\SalesEmails): sends as sales@ with its own login
+        'sales' => [
+            'transport' => 'smtp',
+            'scheme' => 'smtps',
+            'host' => env('SALES_MAIL_HOST', 'mail.megatechzy.com'),
+            'port' => env('SALES_MAIL_SMTP_PORT', 465),
+            'username' => env('SALES_MAIL_USERNAME'),
+            'password' => env('SALES_MAIL_PASSWORD'),
+            'timeout' => 20,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],

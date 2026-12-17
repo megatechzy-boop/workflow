@@ -34,8 +34,10 @@ Phone push locally: copy the three `VAPID_*` lines from the server `.env`
 - Cron (Hestia > Cron, user `megavtech`): `schedule:run` every minute, plus the deploy script.
 - SSL: Let's Encrypt from Hestia. DNS: Cloudflare (all records grey cloud).
 - `www.megatechzy.com` (repo `mt_website`) is on the same server with its own `private/deploy.sh`.
-- Mail for `megatechzy.com` (incl. `notifications@`, used by `MAIL_HOST=mail.megatechzy.com`) is still on
-  the old cPanel (`135.181.219.236`); MX points to `mail.megatechzy.com`, an A record to that IP.
+- Mail for `megatechzy.com` is on this VPS (Hestia mail domain since 2026-11-28, Exim + Dovecot, DKIM, Let's Encrypt
+  on `mail.megatechzy.com`; webmail `webmail.megatechzy.com`). MX `mail.megatechzy.com` → `64.247.186.254`, SPF has that IP,
+  DMARC p=none. `MAIL_HOST=mail.megatechzy.com` (`notifications@`). Port 25 out is open; PTR = `megatechzy.com`.
+  The old cPanel (`server25.nvmessd-servers.in`, `135.181.219.236`) still has the pre-move copies; checked 2026-12-16.
 - Old cPanel copy (`/home2/megatechzy/workflow`) is kept in maintenance mode (`storage/framework/down`)
   so its scheduler stays off. `.cpanel.yml` and the `deploy-vendor` branch are no longer used.
 

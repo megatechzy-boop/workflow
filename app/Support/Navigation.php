@@ -76,6 +76,9 @@ class Navigation
                         str_replace('.index', '.*', $route), $badges[$route] ?? null);
                 }
             }
+            if ($user->hasPermission(Permission::SalesEmail)) { // the shared sales@ inbox; badge = mails nobody opened yet
+                $add('Sales', 'Email', 'crm.email.index', 'mail', 'crm.email.*', \App\Models\SalesEmail::unreadCount());
+            }
             $add('Sales', 'Documents', 'crm.documents.index', 'folder', 'crm.documents.*'); // not on the phone bar (under More)
         }
 

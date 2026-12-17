@@ -47,7 +47,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   unassigned leads go to Admin. `RestrictSalesExecutive` lets them open only the pages in its ALLOWED list (Home, Chat "All team"
   group only, Leaderboard, Profile, Notifications, check-in); add each CRM page there. No brands, no content.
   Sales Executive menu: Home (= the Sales Dashboard, with check in / out), Chat, Sales (My Leads, Follow-ups: `Navigation::SALES_PAGES`, Documents);
-  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Dashboard, Leads (all), Follow-ups, Documents. WhatsApp sits above Chat (top of the menu, outside the sections) for everyone with the inbox.
+  phone bar Home, My Leads, Follow-ups, Chat, More. Admin's Sales: Dashboard, Leads (all), Follow-ups, Email, Documents. WhatsApp sits above Chat (top of the menu, outside the sections) for everyone with the inbox.
   Sales > Dashboard (`/crm/dashboard`, `CrmDashboardController`): last 30 days vs the 30 before (new leads, Won + %, follow-ups today / missed;
   Admin also money received from Billing receipts), leads-per-day dot chart, a tip from the numbers (no AI), open leads by stage, today's work,
   recent activity, next 7 days' follow-ups, lead sources. Own leads for a Sales Executive (it is their Home; `/crm/dashboard` sends them there); Admin everyone or one person.
@@ -61,6 +61,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   `/crm/leads` (stage tabs, search, follow-up due), lead page (Call / WhatsApp, stage, Lost needs a reason, notes with quick notes, first note
   makes New → Contacted, follow-ups, history, Admin "Give to" + "Make client" when Won), `/crm/follow-ups` (Missed / Today / Upcoming).
   The old `/leads` page redirects there. Local demo data: `CrmDemoSeeder` (never in production).
+  Sales > Email (`/crm/email`, permission "Sales email" `sales_email`: Admin, and Sales Executives once given): one shared `sales@` mailbox on the VPS
+  (`SALES_MAIL_USERNAME` / `SALES_MAIL_PASSWORD` in the `.env`; IMAP 993 read with FT_PEEK via `webklex/php-imap`, sent over smtps 465 with the `sales` mailer,
+  a copy put in the mailbox's Sent). `mail:sales` every 2 min (`SalesEmails::sync`) saves new mail (plain text only), one conversation per address, read state shared;
+  a sender that is a lead's email → lead history + alert to its assignee + Admins (unassigned: everyone with the permission). Replies are threaded
+  (In-Reply-To / References) and signed with the sender's name; "Sent by" shows who. Lead page has an "Email" button. Attachments max 5 × 10 MB.
   Sales > Documents (`/crm/documents`, `SalesDocument`, Admin + Sales Executives, under More on the phone): one common set of files (PDF, photos,
   videos, Word, Excel, PPT; max 100 MB) in folders; only the Admin uploads, edits and deletes. Open = the browser's own preview; "WhatsApp" on a phone
   shares the file itself (share menu), elsewhere opens WhatsApp with the title + a 7-day signed link (`/d/{id}`, no login). The lead page has
@@ -163,7 +168,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   CSV export of the filtered list; `leads:followups` at 09:00 notifies brand SMMs + the Customer.
 - Reports (Monthly, Posting, Ads, Leads) per brand + month; numbers from Meta are cached 3 hours (`MetaInsights`).
 - Sidebar (`Navigation::items` / `sections`): Home, WhatsApp (with the inbox), Chat, then sections with an icon, each folds away (kept per browser; the one with the open page
-  starts open; a closed one shows its count): Sales (Dashboard, Leads, Follow-ups, Documents), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
+  starts open; a closed one shows its count): Sales (Dashboard, Leads, Follow-ups, Email, Documents), Clients (Clients, Reports), Content, Marketing (Social Media: Comments,
   Meta leads, Reviews, GBP Posts, Review QR · Meta Ads: Ads, Audiences, Pixel), Team (Admin: Attendance, Daily tasks; Leaderboard is in no menu, Home's "My points" card opens it), Accounts, Settings (Users, Roles, connections…). Only pages the role may open; no links to
   pages not built yet. The Customer keeps its own menu (Content + Social media). Phone bar: Admin / Ops Home, Approvals, WhatsApp, Chat, More.
 - Meta ads: Ads (optional saved audience; optional A/B test = 2 ad sets at half budget + Meta split test), Audiences

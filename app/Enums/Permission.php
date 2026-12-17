@@ -18,6 +18,7 @@ enum Permission: string
     case WhatsAppChat = 'whatsapp_chat';
     case QuickPost = 'quick_post';
     case CrmAccess = 'crm_access'; // own leads; managing all leads (assign, import, Won) is Admin only
+    case SalesEmail = 'sales_email'; // the shared sales@ mailbox (Sales > Email)
 
     public function label(): string
     {
@@ -35,6 +36,7 @@ enum Permission: string
             self::WhatsAppChat => 'WhatsApp inbox (chat with clients on the company number; a Sales Executive sees only their own leads\' chats)',
             self::QuickPost => 'Quick post: upload and publish without a calendar or Customer approval',
             self::CrmAccess => 'CRM: work on own leads (add, update, follow-ups)',
+            self::SalesEmail => 'Sales email (the shared sales@ inbox: read, reply, new email)',
         };
     }
 
@@ -56,7 +58,7 @@ enum Permission: string
      */
     public static function allowedFor(?Role $role): ?array
     {
-        return $role === Role::SalesExecutive ? [self::CrmAccess, self::WhatsAppChat] : null; // WhatsApp: only their own leads' chats
+        return $role === Role::SalesExecutive ? [self::CrmAccess, self::WhatsAppChat, self::SalesEmail] : null; // WhatsApp: only their own leads' chats
     }
 
     public function allowedForRole(?Role $role): bool

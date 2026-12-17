@@ -97,7 +97,7 @@ class SalesExecutiveTest extends TestCase
         $this->assertSame(['Home', 'My Leads', 'Follow-ups', 'Chat'], collect(Navigation::primary($this->sales))->pluck('label')->all());
 
         // Only the Sales Executive gets "My Leads": Admin sees all leads as "Leads"
-        $this->assertSame(['Dashboard', 'Leads', 'Follow-ups', 'Documents'], $this->menu($this->admin)['Sales']);
+        $this->assertSame(['Dashboard', 'Leads', 'Follow-ups', 'Email', 'Documents'], $this->menu($this->admin)['Sales']);
         $this->assertSame(['Home', 'WhatsApp', 'Chat'], $this->menu($this->admin)['']);
     }
 
