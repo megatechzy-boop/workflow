@@ -76,6 +76,9 @@ class CustomerTodoTest extends TestCase
         $calendar = Calendar::create(['client_id' => $this->acme->id, 'month' => '2026-12-01', 'created_by' => $this->smm->id, 'status' => CalendarStatus::ClientApproved]);
         $row = $calendar->items()->create(['post_date' => '2026-12-18', 'post_types' => ['instagram_reel'], 'creative_copy' => 'Shop tour', 'client_status' => 'approved']);
         $row->task()->create(['assigned_to' => $this->editor->id, 'assigned_by' => $this->smm->id, 'deadline' => '2026-12-16', 'status' => 'pending']);
+        // An approved Reel whose editor has not started and that has no video: the Customer may send theirs from Home
+        $this->actingAs($this->customer)->get('/dashboard')->assertSee('18 Dec · Instagram Reel · Shop tour')
+            ->assertSee('Upload it for the editor')->assertSee('Upload reel')->assertDontSee('>Approve</button>', false);
         $this->actingAs($this->customer)->post('/assets', ['client_id' => $this->acme->id, 'files' => [UploadedFile::fake()->create('tour.mp4', 500, 'video/mp4')]]);
         $asset = Asset::sole();
 
@@ -86,6 +89,7 @@ class CustomerTodoTest extends TestCase
         $this->actingAs($this->smm)->patch(route('assets.link', $asset), ['calendar_item_id' => $row->id])->assertSessionHasNoErrors();
         $this->assertSame($row->id, $asset->fresh()->calendar_item_id);
         $this->assertSame(1, $this->editor->notifications()->count()); // the Editor is told
+        $this->actingAs($this->customer)->get('/dashboard')->assertDontSee('Upload it for the editor'); // has its video now
         $this->actingAs($this->editor)->get(route('tasks.show', $row->task))->assertSee('tour.mp4');
 
         // Another brand's post is refused; "Not for a post" takes it off

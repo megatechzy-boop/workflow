@@ -38,11 +38,12 @@
         <div class="px-4 py-3 border-b border-gray-100 bg-amber-50">
             <div class="font-medium text-gray-900 line-clamp-2">{{ $title($item) }}</div>
             <div class="text-sm text-amber-800">
-                Reel video needed.
-                @if ($item->assets->isNotEmpty())
+                @if ($item->client_status !== 'later')
+                    Have your own video for this Reel? Upload it for the editor.
+                @elseif ($item->assets->isNotEmpty())
                     {{ $item->assets->count() }} file(s) sent. Approve once all are there, then the team starts.
                 @else
-                    Upload it, then approve.
+                    Reel video needed. Upload it, then approve.
                 @endif
             </div>
             <div class="flex flex-wrap items-center gap-2 mt-2">
@@ -55,7 +56,7 @@
                         <input type="file" name="files[]" multiple accept="video/mp4,video/quicktime,image/*" class="sr-only" onchange="this.form.requestSubmit()">
                     </label>
                 </form>
-                @if ($item->assets->isNotEmpty())
+                @if ($item->client_status === 'later' && $item->assets->isNotEmpty())
                     <form method="POST" action="{{ route('calendars.items.review', [$item->calendar, $item]) }}">
                         @csrf
                         <input type="hidden" name="action" value="approved">
