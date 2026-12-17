@@ -32,7 +32,7 @@ Phone push locally: copy the three `VAPID_*` lines from the server `.env`
   changed), `migrate --force`, `optimize:clear`, `artisan up`. Log: `private/deploy.log`.
 - Build assets locally (`npm run build`) and commit `public/build` (no Node on the server).
 - Cron (Hestia > Cron, user `megavtech`): `schedule:run` every minute, plus the deploy script.
-- SSL: Let's Encrypt from Hestia. DNS: Cloudflare (all records grey cloud).
+- SSL: Let's Encrypt from Hestia. DNS: Cloudflare (all records grey cloud; plan: `workflow` orange cloud for Jio, SSL Full (strict), `mail` stays grey).
 - `www.megatechzy.com` (repo `mt_website`) is on the same server with its own `private/deploy.sh`.
 - Mail for `megatechzy.com` is on this VPS (Hestia mail domain since 2026-11-28, Exim + Dovecot, DKIM, Let's Encrypt
   on `mail.megatechzy.com`; webmail `webmail.megatechzy.com`). MX `mail.megatechzy.com` → `64.247.186.254`, SPF has that IP,

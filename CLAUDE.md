@@ -105,6 +105,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Settings > Problem log (Admin, `App\Support\ProblemLog`): app errors (every reported exception), refused forms, background job errors and
   uploads that broke on the way (reported by the browser, `upload-progress.js`, also later once the internet is back). One line per problem and person
   with a count, Solved (reopens when it happens again), 30 days. Never store form data, SQL values, query strings or tokens there.
+- Uploads in pieces (logged in): each file goes first in 5 MB pieces to `/upload-chunk` (`ChunkedUploads`, local `chunks/{user}/{id}/`); a broken piece is
+  sent again by itself (wait 2 s → 30 s, waits for the internet to come back; gives up after 10 min with no piece through, then "Try again" goes on from
+  that piece). The form then carries `_chunked[n][field|id|total|name|type]`, and `AssembleChunkedUploads` joins the pieces into a normal upload for the
+  controller (a missing piece = "did not arrive completely"). Unfinished pieces go after a day (`storage:cleanup`). Made for Jio's bad route to the VPS
+  and for Cloudflare's 100 MB per-request limit. Real visitor IP: `trustProxies` = Cloudflare's ranges + localhost (bootstrap/app.php).
 - Uploads (`upload-progress.js`): every file goes as it was picked (owner's rule: no resizing or JPG conversion of post pictures; max 10 MB each). No byte sent for 3 minutes = "Connection stopped" + Try again; no answer 2 min after the
   last byte (video 5 min) = "No answer" + Reload (never sent again: it could save twice). Both go to the Problem log.
 

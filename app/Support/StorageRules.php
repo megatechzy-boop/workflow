@@ -145,6 +145,7 @@ class StorageRules
             'brand_files_deleted' => self::deleteExpiredBrandFiles(),
             'old_version_files_deleted' => self::deleteOldVersions(),
             'tmp_deleted' => self::clearTmp(),
+            'unfinished_uploads_deleted' => ChunkedUploads::clearOld(),
             'r2_alert' => self::cloudAlert(FileStore::R2),
             'b2_alert' => self::cloudAlert(FileStore::B2),
         ];

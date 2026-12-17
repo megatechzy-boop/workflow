@@ -244,6 +244,7 @@ Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.'
 Route::get('d/{document}', [SalesDocumentController::class, 'public'])->middleware(['signed', 'throttle:60,1'])->name('sales-documents.public');
 
 // The browser reports an upload that broke on the way (Settings > Problem log)
+Route::post('upload-chunk', [\App\Http\Controllers\UploadChunkController::class, 'store'])->middleware(['auth', 'throttle:600,1'])->name('uploads.chunk');
 Route::post('problems/upload', [ProblemController::class, 'upload'])->middleware(['auth', 'throttle:20,1'])->name('problems.upload');
 
 // Client brief: also for Social Media Managers (checked in the controller)

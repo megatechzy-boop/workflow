@@ -54,7 +54,7 @@ window.addEventListener('load', sendReports);
 export const timeouts = { stall: 180000, answer: 120000, answerVideo: 300000 };
 
 /** POST a FormData with progress. Resolves with the XHR (status, responseText). */
-export function sendWithProgress(url, data, { method = 'POST', headers = {}, onProgress } = {}) {
+export function sendWithProgress(url, data, { method = 'POST', headers = {}, onProgress, report = true, stall = timeouts.stall } = {}) {
     const xhr = new XMLHttpRequest();
     const hasVideo = [...data.values()].some((v) => v instanceof File && v.type.startsWith('video/'));
     let timer = null, timedOut = null;
@@ -70,32 +70,121 @@ export function sendWithProgress(url, data, { method = 'POST', headers = {}, onP
             if (!e.lengthComputable) return;
             percent = e.total ? Math.floor((e.loaded / e.total) * 100) : 0;
             onProgress?.(e.loaded, e.total);
-            if (e.loaded < e.total) wait(timeouts.stall, 'stalled');
+            if (e.loaded < e.total) wait(stall, 'stalled');
         };
         xhr.upload.onload = () => { percent = 100; wait(hasVideo ? timeouts.answerVideo : timeouts.answer, 'noanswer'); };
         xhr.onload = () => {
             clearTimeout(timer);
             // 403 / 419 / 422 / 500 are recorded by the app itself
-            if (xhr.status === 413 || xhr.status > 500) reportUpload(url, data, percent, 'server', xhr.status);
+            if (report && (xhr.status === 413 || xhr.status > 500)) reportUpload(url, data, percent, 'server', xhr.status);
             resolve(xhr);
         };
         xhr.onerror = async () => {
             clearTimeout(timer);
             const reason = await networkReason(data);
-            reportUpload(url, data, percent, reason);
+            if (report) reportUpload(url, data, percent, reason);
             reject(Object.assign(new Error('network'), { reason, percent }));
         };
         xhr.onabort = () => {
             clearTimeout(timer);
             if (!timedOut) return reject(new Error('aborted'));
-            reportUpload(url, data, percent, timedOut);
+            if (report) reportUpload(url, data, percent, timedOut);
             reject(Object.assign(new Error('network'), { reason: timedOut, percent }));
         };
         xhr.send(data);
-        wait(timeouts.stall, 'stalled');
+        wait(stall, 'stalled');
     });
     promise.abort = () => xhr.abort();
     return promise;
+}
+
+// Files go to the server in 5 MB pieces first (logged-in pages): on a weak network (Jio) a broken connection then
+// only sends that piece again, by itself, instead of the whole video from 0%. The form follows with the pieces' ids
+// (App\Http\Middleware\AssembleChunkedUploads joins them, so the controllers see a normal upload).
+export const CHUNK = 5 * 1048576;
+const CHUNK_URL = '/upload-chunk';
+const GIVE_UP = 600000; // 10 minutes without one piece getting through: stop and offer "Try again" (it goes on from that piece)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+
+function waitOnline(ms) {
+    if (navigator.onLine) return sleep(ms);
+    return new Promise((resolve) => {
+        const done = () => { window.removeEventListener('online', done); clearTimeout(t); resolve(); };
+        const t = setTimeout(done, 60000);
+        window.addEventListener('online', done);
+    });
+}
+
+/**
+ * Send every File of `data` in pieces; returns a new FormData with _chunked[...] in place of the files.
+ * `state` (per File) remembers the pieces already sent, so "Try again" goes on from there.
+ * Throws {reason, status} when it gives up, Error('aborted') on Cancel.
+ */
+async function sendInPieces(data, state, { onProgress, onWaiting, isCancelled, setRequest }) {
+    const files = [...data.entries()].filter(([, v]) => v instanceof File && v.size > 0);
+    const total = files.reduce((n, [, f]) => n + f.size, 0);
+    const doneBytes = () => files.reduce((n, [, f]) => n + Math.min(f.size, (state.get(f)?.next ?? 0) * CHUNK), 0);
+    let lastOk = Date.now(), tries = 0;
+
+    for (const [, file] of files) {
+        if (!state.has(file)) state.set(file, { id: uuid(), next: 0 });
+        const s = state.get(file);
+        const count = Math.ceil(file.size / CHUNK);
+        while (s.next < count) {
+            if (isCancelled()) throw new Error('aborted');
+            const piece = new FormData();
+            piece.append('id', s.id);
+            piece.append('index', s.next);
+            piece.append('total', count);
+            piece.append('chunk', file.slice(s.next * CHUNK, (s.next + 1) * CHUNK), 'blob');
+            const before = doneBytes();
+            let status = 0, reason = null;
+            try {
+                const req = sendWithProgress(CHUNK_URL, piece, {
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': meta('csrf-token') }, report: false, stall: 60000,
+                    onProgress: (l) => onProgress(before + l * 0.98, total), // the multipart wrapping is a little bigger than the piece
+                });
+                setRequest(req);
+                status = (await req).status;
+            } catch (err) {
+                if (isCancelled() || err.message === 'aborted') throw new Error('aborted');
+                if (err.reason === 'file') throw err;
+                reason = err.reason || 'network';
+            }
+            if (status === 200) {
+                s.next++;
+                tries = 0;
+                lastOk = Date.now();
+                onProgress(doneBytes(), total);
+                continue;
+            }
+            if ([403, 413, 419, 422].includes(status)) throw Object.assign(new Error('refused'), { status });
+            // network broke, stuck, or the server had a moment (5xx / 429): wait and send this piece again
+            if (Date.now() - lastOk > GIVE_UP) throw Object.assign(new Error('network'), { reason: reason || 'server', status, percent: Math.floor((doneBytes() / total) * 100) });
+            tries++;
+            onWaiting(tries);
+            await waitOnline(Math.min(30000, 2000 * 2 ** Math.min(tries - 1, 4)));
+        }
+    }
+    onProgress(total, total);
+
+    const out = new FormData();
+    let n = 0;
+    for (const [key, value] of data.entries()) {
+        if (value instanceof File && value.size > 0) {
+            const p = `_chunked[${n++}]`;
+            out.append(p + '[field]', key);
+            out.append(p + '[id]', state.get(value).id);
+            out.append(p + '[total]', Math.ceil(value.size / CHUNK));
+            out.append(p + '[name]', value.name);
+            out.append(p + '[type]', value.type);
+        } else if (!(value instanceof File)) {
+            out.append(key, value);
+        }
+    }
+    return out;
 }
 
 const pctDone = (q) => q('[data-pct]').textContent === '100%'; // the "server is saving" line is not true any more
@@ -137,6 +226,9 @@ function overlay(fileLabel) {
                 q('[data-title]').textContent = q('[data-title]').textContent.replace('Uploading', 'Saving');
                 q('[data-size]').textContent = 'The server is saving the file. A big video can take 1-2 minutes, please wait.';
             }
+        },
+        waiting(tries) {
+            q('[data-size]').textContent = 'Internet problem. Trying again by itself (' + tries + ')… keep this page open.';
         },
         step(n, total, name) {
             q('[data-title]').textContent = 'Uploading ' + n + ' of ' + total + '…';
@@ -213,6 +305,7 @@ document.addEventListener('submit', async (e) => {
 
     const files = split ? [...inputs[0].files] : [null];
     let request = null, cancelled = false, finished = false, closed = null;
+    const pieces = meta('user-id') ? new Map() : null; // logged in: files go in 5 MB pieces first (sendInPieces)
     let guard = keepAwake();
     const reset = () => { guard.release(); buttons.forEach((b) => (b.disabled = false)); ui.remove(); };
     ui.onCancel(() => { if (finished) { reset(); closed?.(); return; } cancelled = true; request?.abort(); });
@@ -232,7 +325,20 @@ document.addEventListener('submit', async (e) => {
 
         let xhr;
         try {
-            request = sendWithProgress(form.action, data, { headers, onProgress: (l, t) => ui.progress(l, t) });
+            let body = data;
+            if (pieces) {
+                try {
+                    body = await sendInPieces(data, pieces, {
+                        onProgress: (l, t) => ui.progress(l, t), onWaiting: (n) => ui.waiting(n),
+                        isCancelled: () => cancelled, setRequest: (r) => { request = r; },
+                    });
+                } catch (err) {
+                    if (err.status) { stop((split ? 'Video ' + (index + 1) + ': ' : '') + failMessage(err.status)); return; }
+                    if (err.reason && err.reason !== 'file') reportUpload(form.action, data, err.percent ?? 0, err.reason, null);
+                    throw Object.assign(err, { percent: 0 }); // nothing saved yet: "Try again" goes on from the last piece
+                }
+            }
+            request = sendWithProgress(form.action, body, { headers, onProgress: pieces ? null : (l, t) => ui.progress(l, t) });
             xhr = await request;
         } catch (err) {
             if (cancelled) {
