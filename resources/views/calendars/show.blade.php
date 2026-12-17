@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('calendars.index')" label="Calendars" />
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $calendar->client->name }} · {{ $calendar->month->format('F Y') }}</h2>

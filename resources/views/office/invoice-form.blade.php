@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('admin.billing.index')" label="Billing" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">New invoice</h2>
     </x-slot>
 

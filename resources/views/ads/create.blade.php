@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('ads.index')" label="Ads" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">New ad</h2>
     </x-slot>
 

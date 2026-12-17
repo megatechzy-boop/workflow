@@ -4,6 +4,7 @@
 @php($images = $version->media->where('kind', 'image')->values())
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('contents.index')" />
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $content->typeLabel() }} · {{ $item->calendar->client->name }}</h2>

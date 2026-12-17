@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('gbp-posts.index')" label="GBP Posts" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $post->exists ? 'Edit GBP post' : 'New GBP post' }}</h2>
     </x-slot>
 

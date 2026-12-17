@@ -20,6 +20,19 @@ window.renderQr = (img, text, width = 260) => import('qrcode').then((m) => m.toD
 window.downloadDocPdf = (...args) => import('./doc-pdf').then((m) => m.default(...args));
 window.sendDocPdf = (...args) => import('./doc-pdf').then((m) => m.sendDocPdf(...args));
 
+// "← Back" (x-back): to the page this one was opened from, when that is a page of the app (and not this same page
+// again after a save, nor login / check-in); else the link's own page. history.back() keeps that page's tab / filter.
+document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a[data-back]');
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    let from = null;
+    try { from = new URL(document.referrer); } catch (err) { return; }
+    if (from.origin !== location.origin || from.pathname === location.pathname || history.length < 2
+        || ['/login', '/check-in'].includes(from.pathname)) return;
+    e.preventDefault();
+    history.back();
+});
+
 // No double submit: a second tap on Approve / Revision / Save used to send the form twice
 // (the second one then failed). Buttons are disabled after the browser has read the clicked one.
 document.addEventListener('submit', (e) => {

@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('admin.review-templates.index', array_filter(['client' => $template->client_id]))" label="Review templates" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $template->exists ? 'Edit template' : 'Add template' }}</h2>
     </x-slot>
 

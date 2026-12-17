@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('admin.users.index')" label="Users" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">
             {{ $user->exists ? 'Edit User: '.$user->name : 'New User' }}
         </h2>

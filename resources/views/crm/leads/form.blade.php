@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="$lead ? route('crm.leads.show', $lead) : route('crm.leads.index')" :label="$lead ? 'Lead' : 'Leads'" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">{{ $lead ? 'Edit lead' : 'Add lead' }}</h2>
     </x-slot>
 

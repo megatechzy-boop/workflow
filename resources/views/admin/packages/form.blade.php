@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('admin.packages.index')" label="Packages" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">
             {{ $package->exists ? 'Edit Package: '.$package->name : 'New Package' }}
         </h2>

@@ -1,5 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('calendars.index')" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">Quick post</h2>
     </x-slot>
 

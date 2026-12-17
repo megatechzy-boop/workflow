@@ -5,6 +5,7 @@
 @php($spentIn = ($invoice->month ?? $invoice->invoice_date)->copy()->subMonthNoOverflow()->format('F Y'))
 <x-app-layout>
     <x-slot name="header">
+        <x-back :href="route('admin.billing.index', ['month' => $invoice->invoice_date->format('Y-m')])" label="Billing" />
         <h2 class="font-bold text-2xl text-gray-900 tracking-tight">Edit bill {{ $invoice->number }} · {{ $invoice->client->name }}</h2>
     </x-slot>
 
