@@ -29,14 +29,7 @@ class DashboardController extends Controller
         $cards = [];
         $awaiting = [ContentStatus::Submitted, ContentStatus::Resubmitted];
 
-        if ($user->role === Role::Client) {
-            $cards[] = ['Calendar rows to check', CalendarItem::whereNull('client_status')
-                ->whereHas('calendar', fn ($q) => $q->where('client_id', $user->client_id)->where('status', CalendarStatus::ApproverApproved))->count(),
-                route('calendars.index', ['status' => CalendarStatus::ApproverApproved->value])];
-            $cards[] = ['Content waiting for you', Content::where('status', ContentStatus::ClientReview)
-                ->whereHas('task.item.calendar', fn ($q) => $q->where('client_id', $user->client_id))->count(),
-                route('contents.index')];
-        }
+        // Customer: no count cards, "Your to-do" lists the same with buttons
 
         if ($user->role->isCreator()) {
             $mine = Task::where('assigned_to', $user->id)->where('status', 'pending');

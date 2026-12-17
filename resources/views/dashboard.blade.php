@@ -19,70 +19,81 @@
                 @include('attendance._card', ['attendance' => $attendance])
             @endif
 
-            @if ($myBills->isNotEmpty())
-                @php($pending = $myBills->sum(fn ($b) => $b->open()))
-                <div class="card p-5 max-w-md">
-                    <div class="flex items-baseline justify-between gap-3">
-                        <div class="font-semibold text-gray-900">Your bills</div>
-                        @if ($pending > 0)
-                            <div class="text-sm font-semibold text-accent-600">₹{{ number_format($pending) }} pending</div>
-                        @else
-                            <div class="text-sm text-green-700">All paid</div>
+            {{-- Customer: to-do and bills on the left, the package on the right (one column on the phone) --}}
+            @if ($customerTodo || $myBills->isNotEmpty() || $myPackage)
+                <div class="grid gap-6 lg:grid-cols-2 items-start">
+                    <div class="space-y-6 min-w-0">
+                        @if ($customerTodo)
+                            @include('dashboard._customer-todo', $customerTodo)
                         @endif
-                    </div>
-                    <div class="mt-3 divide-y divide-gray-100">
-                        @foreach ($myBills as $bill)
-                            @php([$badge, $badgeClass] = $bill->badge())
-                            <div class="py-2.5">
-                                <div class="flex items-center justify-between gap-3 text-sm">
-                                    <a href="{{ route('my.invoice', $bill) }}" class="min-w-0 hover:text-brand-600">
-                                        <span class="font-medium">{{ $bill->number }}</span>
-                                        <span class="text-gray-500">· {{ ($bill->month ?? $bill->invoice_date)->format('M Y') }}</span>
-                                    </a>
-                                    <span class="whitespace-nowrap">
-                                        ₹{{ number_format($bill->amount) }}
-                                        <span class="ms-1 px-2 py-0.5 rounded-full text-xs {{ $badgeClass }}">{{ $badge }}</span>
-                                    </span>
-                                </div>
-                                @if ($payUrl = App\Support\OnlinePay::url($bill))
-                                    <a href="{{ $payUrl }}" class="inline-flex mt-1 px-3 min-h-[36px] items-center rounded-xl bg-brand-600 text-white text-xs font-semibold">Pay ₹{{ number_format($bill->open()) }} online</a>
+                    @if ($myBills->isNotEmpty())
+                        @php($pending = $myBills->sum(fn ($b) => $b->open()))
+                        <div class="card p-5">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <div class="font-semibold text-gray-900">Your bills</div>
+                                @if ($pending > 0)
+                                    <div class="text-sm font-semibold text-accent-600">₹{{ number_format($pending) }} pending</div>
+                                @else
+                                    <div class="text-sm text-green-700">All paid</div>
                                 @endif
-                                @foreach ($bill->payments as $payment)
-                                    <a href="{{ route('my.receipt', $payment) }}" class="block text-xs text-brand-600 hover:underline mt-0.5">Receipt {{ $payment->number }} · ₹{{ number_format($payment->amount) }} · {{ $payment->date->format('d M') }}</a>
+                            </div>
+                            <div class="mt-3 divide-y divide-gray-100">
+                                @foreach ($myBills as $bill)
+                                    @php([$badge, $badgeClass] = $bill->badge())
+                                    <div class="py-2.5">
+                                        <div class="flex items-center justify-between gap-3 text-sm">
+                                            <a href="{{ route('my.invoice', $bill) }}" class="min-w-0 hover:text-brand-600">
+                                                <span class="font-medium">{{ $bill->number }}</span>
+                                                <span class="text-gray-500">· {{ ($bill->month ?? $bill->invoice_date)->format('M Y') }}</span>
+                                            </a>
+                                            <span class="whitespace-nowrap">
+                                                ₹{{ number_format($bill->amount) }}
+                                                <span class="ms-1 px-2 py-0.5 rounded-full text-xs {{ $badgeClass }}">{{ $badge }}</span>
+                                            </span>
+                                        </div>
+                                        @if ($payUrl = App\Support\OnlinePay::url($bill))
+                                            <a href="{{ $payUrl }}" class="inline-flex mt-1 px-3 min-h-[36px] items-center rounded-xl bg-brand-600 text-white text-xs font-semibold">Pay ₹{{ number_format($bill->open()) }} online</a>
+                                        @endif
+                                        @foreach ($bill->payments as $payment)
+                                            <a href="{{ route('my.receipt', $payment) }}" class="block text-xs text-brand-600 hover:underline mt-0.5">Receipt {{ $payment->number }} · ₹{{ number_format($payment->amount) }} · {{ $payment->date->format('d M') }}</a>
+                                        @endforeach
+                                    </div>
                                 @endforeach
                             </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-
-            @if ($myPackage)
-                @php($package = $myPackage['package'])
-                <div class="card p-5 max-w-md">
-                    <div class="text-sm text-gray-500">Your package</div>
-                    <div class="flex items-baseline justify-between gap-3">
-                        <div class="text-xl font-bold text-gray-900">{{ $package->name }}</div>
-                        <div class="font-semibold">{{ $package->priceLabel() }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
-                    </div>
-                    @if ($myPackage['since'])
-                        <div class="text-xs text-gray-500">Active since {{ $myPackage['since']->format('d M Y') }}</div>
+                        </div>
                     @endif
-                    <div class="mt-4 text-sm font-semibold text-gray-900">Published this month</div>
-                    <div class="mt-2 grid grid-cols-3 gap-2">
-                        @foreach (App\Enums\PostType::cases() as $type)
-                            <div class="rounded-xl bg-gray-50 px-3 py-2 text-center">
-                                <div class="text-xs text-gray-500">{{ $type === App\Enums\PostType::Post ? 'Static' : $type->label() }}</div>
-                                <div class="font-bold">{{ $myPackage['published'][$type->value] ?? 0 }}/{{ $package->quota($type) }}</div>
-                            </div>
-                        @endforeach
                     </div>
-                    <div class="mt-4 text-sm font-semibold text-gray-900">Included</div>
-                    <ul class="mt-2 space-y-1 text-sm text-gray-700">
-                        <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $package->platformLabel() }}</li>
-                        @foreach ($package->services as $service)
-                            <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $service }}</li>
-                        @endforeach
-                    </ul>
+                    <div class="space-y-6 min-w-0">
+                    @if ($myPackage)
+                        @php($package = $myPackage['package'])
+                        <div class="card p-5">
+                            <div class="text-sm text-gray-500">Your package</div>
+                            <div class="flex items-baseline justify-between gap-3">
+                                <div class="text-xl font-bold text-gray-900">{{ $package->name }}</div>
+                                <div class="font-semibold">{{ $package->priceLabel() }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
+                            </div>
+                            @if ($myPackage['since'])
+                                <div class="text-xs text-gray-500">Active since {{ $myPackage['since']->format('d M Y') }}</div>
+                            @endif
+                            <div class="mt-4 text-sm font-semibold text-gray-900">Published this month</div>
+                            <div class="mt-2 grid grid-cols-3 gap-2">
+                                @foreach (App\Enums\PostType::cases() as $type)
+                                    <div class="rounded-xl bg-gray-50 px-3 py-2 text-center">
+                                        <div class="text-xs text-gray-500">{{ $type === App\Enums\PostType::Post ? 'Static' : $type->label() }}</div>
+                                        <div class="font-bold">{{ $myPackage['published'][$type->value] ?? 0 }}/{{ $package->quota($type) }}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="mt-4 text-sm font-semibold text-gray-900">Included</div>
+                            <ul class="mt-2 space-y-1 text-sm text-gray-700">
+                                <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $package->platformLabel() }}</li>
+                                @foreach ($package->services as $service)
+                                    <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $service }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    </div>
                 </div>
             @endif
 
@@ -136,10 +147,6 @@
                         </div>
                     @endif
                 </section>
-            @endif
-
-            @if ($customerTodo)
-                @include('dashboard._customer-todo', $customerTodo)
             @endif
 
             {{-- 1. Today's work: what needs this person now --}}
