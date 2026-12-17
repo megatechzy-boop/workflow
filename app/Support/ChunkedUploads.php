@@ -35,13 +35,13 @@ class ChunkedUploads
     /**
      * Join the pieces of one file. Throws a validation error (shown on the form's page) when a piece is missing.
      */
-    public static function assemble(int $userId, string $id, int $total, string $name, ?string $type): UploadedFile
+    public static function assemble(int $userId, string $id, int $total, string $name, ?string $type, string $errorKey = 'upload'): UploadedFile
     {
         $disk = Storage::disk('local');
         $dir = self::dir($userId, $id);
         for ($i = 0; $i < $total; $i++) {
             if (! $disk->exists("$dir/$i.part")) {
-                throw ValidationException::withMessages(['upload' => 'The file "'.$name.'" did not arrive completely. Please upload it again.']);
+                throw ValidationException::withMessages([$errorKey => 'The file "'.$name.'" did not arrive completely. Please upload it again.']);
             }
         }
 

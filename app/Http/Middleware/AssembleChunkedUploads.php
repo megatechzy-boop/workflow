@@ -34,7 +34,8 @@ class AssembleChunkedUploads
                     continue;
                 }
                 $ids[] = $id;
-                $file = ChunkedUploads::assemble($user->id, $id, $total, mb_substr((string) ($item['name'] ?? 'file'), 0, 200), $item['type'] ?? null);
+                $file = ChunkedUploads::assemble($user->id, $id, $total, mb_substr((string) ($item['name'] ?? 'file'), 0, 200), $item['type'] ?? null,
+                    strtok($field, '[')); // the error shows under the form's own field
                 $this->put($files, $field, $file);
             }
             $request->files->replace($files);

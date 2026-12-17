@@ -75,7 +75,7 @@ class ChunkedUploadTest extends TestCase
         $this->actingAs($this->customer)->post('/assets', [
             'client_id' => $this->acme->id,
             '_chunked' => [['field' => 'files[]', 'id' => $id, 'total' => 3, 'name' => 'a.jpg', 'type' => 'image/jpeg']],
-        ])->assertSessionHasErrors('upload');
+        ])->assertSessionHasErrors('files');
 
         // Pieces sent by one person cannot be used by another
         $id = $this->sendPieces($this->customer, $photo, 1);
@@ -83,7 +83,7 @@ class ChunkedUploadTest extends TestCase
         $this->actingAs($other)->post('/assets', [
             'client_id' => $this->acme->id,
             '_chunked' => [['field' => 'files[]', 'id' => $id, 'total' => 1, 'name' => 'a.jpg', 'type' => 'image/jpeg']],
-        ])->assertSessionHasErrors('upload');
+        ])->assertSessionHasErrors('files');
         $this->assertSame(0, Asset::count());
 
         // The piece route: login, a real id, a piece number inside the total
@@ -92,6 +92,15 @@ class ChunkedUploadTest extends TestCase
         $this->actingAs($this->customer)->postJson('/upload-chunk', [
             'id' => '../../etc', 'index' => 2, 'total' => 2, 'chunk' => UploadedFile::fake()->createWithContent('blob', 'x'),
         ])->assertUnprocessable()->assertJsonValidationErrors(['id', 'index']);
+    }
+
+    public function test_a_wrong_file_type_shows_its_message_instead_of_breaking_the_page(): void
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($tmp, 'not a photo'); // a real file: its type is read from the bytes
+        $this->actingAs($this->customer)->from('/assets?client='.$this->acme->id)->followingRedirects()->post('/assets', [
+            'client_id' => $this->acme->id, 'files' => [new UploadedFile($tmp, 'a.jpg', 'image/jpeg', UPLOAD_ERR_OK, true)],
+        ])->assertOk()->assertSee('Only photos (jpg/png/webp/gif) or videos (mp4/mov) are allowed.');
     }
 
     public function test_unfinished_uploads_are_removed_after_a_day(): void
