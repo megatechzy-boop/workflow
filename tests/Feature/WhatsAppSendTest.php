@@ -90,6 +90,23 @@ class WhatsAppSendTest extends TestCase
         Http::assertSent(fn (Request $r) => ($r['name'] ?? null) === 'payment_due' && $r['components'][0]['example']['body_text'] === [['Asha', 'Rs. 500']]);
     }
 
+    public function test_settings_page_shows_what_needs_attention(): void
+    {
+        $this->templates[0]['status'] = 'REJECTED';
+        $this->templates[0]['rejected_reason'] = 'INVALID_FORMAT';
+        $this->templates[1]['status'] = 'PENDING';
+        $this->actingAs($this->admin)->get(route('admin.whatsapp.settings'))->assertOk()
+            ->assertSeeInOrder(['Templates approved', '1 of 3', '1 in review, 1 not usable', 'Needs attention', 'Welcome to a new lead', 'Rejected: invalid format',
+                'ready templates not sent to Meta yet', 'Payment reminder', "Add the app's ready templates"])
+            ->assertSee('Reason: invalid format');
+
+        // everything made and approved: no attention box, no button
+        $this->templates = collect(\App\Support\WhatsAppTemplates::ready())->map(fn ($t, $name) => ['name' => $name, 'language' => 'en', 'category' => 'UTILITY',
+            'status' => 'APPROVED', 'components' => [['type' => 'BODY', 'text' => $t['body']]]])->values()->all();
+        $this->get(route('admin.whatsapp.settings'))->assertOk()->assertDontSee('Needs attention')->assertDontSee("Add the app's ready templates")
+            ->assertSee('Invoice PDF with ways to pay');
+    }
+
     public function test_website_enquiry_gets_the_welcome_once(): void
     {
         $form = ['name' => 'Asha Patil', 'phone' => '98765 43210', 'needs' => ['SEO'], 'goal' => 'More leads', 'consent' => '1'];

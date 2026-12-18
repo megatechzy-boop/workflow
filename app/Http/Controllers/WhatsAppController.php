@@ -177,11 +177,12 @@ class WhatsAppController extends Controller
         }
 
         $templates = null;
+        $templatesError = null;
         if (WhatsApp::ready()) {
             try {
                 $templates = WhatsAppTemplates::all();
             } catch (Throwable $e) {
-                $error ??= $e->getMessage();
+                $templatesError = $e->getMessage() === $error ? null : $e->getMessage();
             }
         }
 
@@ -199,7 +200,7 @@ class WhatsAppController extends Controller
         }
         $perClient = \App\Support\WhatsAppSpend::perClient(now()->toImmutable(), $spend[now()->format('F Y')] ?? null);
 
-        return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error, 'templates' => $templates,
+        return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error, 'templates' => $templates, 'templatesError' => $templatesError,
             'spend' => $spend, 'spendError' => $spendError, 'perClient' => $perClient,
             'readyTemplates' => WhatsAppTemplates::ready(),
             'webhook' => route('whatsapp.webhook'), 'hasVerifyToken' => (bool) config('services.whatsapp.verify_token'),

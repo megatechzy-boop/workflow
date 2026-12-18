@@ -222,6 +222,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   chat in a scanned browser. One push per waiting chat to everyone with the permission. Settings > WhatsApp: "Connect webhook" (+ one-time history sync).
   Personal contacts hidden: a number from the phone's contacts sync (`is_phone_contact`) shows in the inbox, search, badge and alerts only
   when it is in the CRM (lead, Meta lead or client phone, last 10 digits; `WhatsAppChat::visible`); unknown numbers always show. "New WhatsApp" to it makes it a business chat.
+  Settings > WhatsApp: cards (number, spend, messages, templates), "Needs attention" (only when something is wrong), tabs Overview (spend) / Templates (status filter, search) / Setup (webhook, link a number).
   Templates are made in Settings > WhatsApp (sent to Meta for review, status + reject reason shown, Delete; "Add the app's ready templates").
   The app's own sends (`WhatsAppSend`, templates `WhatsAppTemplates::ready`, worded as Utility): welcome to a new website / hand-added lead
   (not a duplicate; after the response), "Send reminder" on a follow-up still ahead (lead page + Follow-ups), "Send on WhatsApp" on an
