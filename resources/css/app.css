@@ -171,3 +171,30 @@ html.dark .bg-amber-100:not(.paper *) { background-color: rgb(245 158 11 / 0.2);
 html.dark .border-amber-200:not(.paper *), html.dark .border-amber-300:not(.paper *) { border-color: rgb(245 158 11 / 0.35); }
 html.dark :is(.text-amber-700, .text-amber-800, .text-amber-900):not(.paper *) { color: rgb(252 211 77); }
 html.dark :is(.bg-purple-50, .bg-green-50, .bg-red-50, .bg-orange-50, .bg-yellow-50, .bg-blue-50, .bg-sky-50, .bg-amber-50):not(.paper *) { color: rgb(var(--gray-900)); }
+
+/* Assets: Large / Medium / List (x-select-files sets data-view; Medium = the tile's own classes) */
+[data-view=large] .files-grid { grid-template-columns: minmax(0, 1fr); }
+[data-view=large] .file-pic img, [data-view=large] .file-pic video { object-fit: contain; }
+@media (min-width: 640px) { [data-view=large] .files-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { [data-view=large] .files-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+[data-view=list] .files-grid { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+[data-view=list] .file-tile { flex-direction: row; flex-wrap: wrap; align-items: center; }
+[data-view=list] .file-pic { width: 4rem; flex-shrink: 0; align-self: flex-start; }
+[data-view=list] .file-pic [data-play] span { padding: 0.375rem; }
+[data-view=list] .file-pic:has(video) { width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; } /* playing: full width */
+[data-view=list] .file-pic video { object-fit: contain; }
+[data-view=list] .file-info { min-width: 0; flex: 1 1 0%; }
+[data-view=list] .file-actions { width: 100%; padding-left: 4.5rem; }
+@media (min-width: 1024px) {
+    [data-view=list] .file-info { display: grid; grid-template-columns: minmax(0, 1fr) 13rem 8.5rem 12rem; align-items: center; column-gap: 1rem; padding-left: 1rem; }
+    [data-view=list] .file-info > * { grid-column: 1; grid-row: 1; margin: 0; }
+    [data-view=list] .file-info > .file-meta { grid-column: 2; }
+    [data-view=list] .file-info > .file-keep { grid-column: 3; }
+    [data-view=list] .file-info > .file-post { grid-column: 4; }
+    [data-view=list] .file-info-post { grid-template-columns: 14rem minmax(0, 1fr); }
+    [data-view=list] .file-info-post > :last-child { grid-column: 2; }
+    [data-view=list] .file-pic { align-self: center; }
+    [data-view=list] .file-actions { width: 13rem; padding: 0.5rem; flex-shrink: 0; }
+}
+.file-actions form { display: flex; }

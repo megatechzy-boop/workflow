@@ -74,6 +74,22 @@ class AssetBulkTest extends TestCase
         $page()->assertSee("on ? 'Cancel' : 'Select'", false)->assertSee('Select all');
     }
 
+    public function test_sort_by_name_size_and_date(): void
+    {
+        $this->asset($this->smm, 'beta.jpg', ['size' => 9000]);
+        $this->asset($this->smm, 'alpha.jpg', ['size' => 2000]);
+        $this->asset($this->smm, 'gamma.jpg', ['size' => 5000]);
+        $order = fn (array $more = []) => $this->actingAs($this->smm)->get(route('assets.index', ['client' => $this->client->id] + $more))->assertOk()
+            ->viewData('assets')->pluck('original_name')->map(fn ($n) => $n[0])->implode('');
+
+        $this->assertSame('gab', $order());
+        $this->assertSame('abg', $order(['sort' => 'name']));
+        $this->assertSame('bga', $order(['sort' => 'size']));
+        $this->assertSame('gab', $order(['sort' => 'wrong']));
+        $this->get(route('assets.index', ['client' => $this->client->id, 'folder' => 'photos', 'sort' => 'name']))->assertOk()->assertViewHas('sort', 'name');
+        $this->get(route('assets.index', ['client' => $this->client->id, 'folder' => 'photos', 'sort' => 'size']))->assertOk()->assertViewHas('sort', 'newest');
+    }
+
     public function test_several_files_come_as_one_zip_and_one_as_itself(): void
     {
         $a = $this->asset($this->smm);

@@ -32,7 +32,7 @@
             @if ($folder === 'files')
                 <div class="flex gap-1 p-1 rounded-xl bg-gray-100 w-fit text-sm" role="tablist" aria-label="File type">
                     @foreach ([null => 'All', 'photos' => 'Photos', 'videos' => 'Videos'] as $key => $label)
-                        <a href="{{ route('assets.index', array_filter(['client' => $client->id, 'kind' => $key ?: null, 'item' => request('item')])) }}" role="tab" aria-selected="{{ $kind === ($key ?: null) ? 'true' : 'false' }}"
+                        <a href="{{ route('assets.index', array_filter(['client' => $client->id, 'kind' => $key ?: null, 'item' => request('item'), 'sort' => $sort === 'newest' ? null : $sort])) }}" role="tab" aria-selected="{{ $kind === ($key ?: null) ? 'true' : 'false' }}"
                             class="px-4 min-h-[40px] inline-flex items-center gap-1 rounded-lg font-semibold {{ $kind === ($key ?: null) ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600' }}">
                             {{ $label }} <span class="text-gray-500 font-normal">{{ $key ? $kinds[$key] : $folders['files'] }}</span>
                         </a>
@@ -62,13 +62,13 @@
             @endif
 
             @php($me = auth()->user())
-            <x-select-files :files="$assets->getCollection()->mapWithKeys(fn ($a) => [$a->id => ['size' => $a->size, 'del' => $a->canDelete($me), 'pin' => ! $a->pinned && $a->canPin($me)]])"
+            <x-select-files :sort="$sort" :sorts="$sorts" :files="$assets->getCollection()->mapWithKeys(fn ($a) => [$a->id => ['size' => $a->size, 'del' => $a->canDelete($me), 'pin' => ! $a->pinned && $a->canPin($me)]])"
                 :rows="$me->role !== \App\Enums\Role::Client && ! $me->role->isCreator() ? $linkRows : collect()">
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="files-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 @forelse ($assets as $asset)
-                    <div class="relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col" :class="ids.includes('{{ $asset->id }}') && 'ring-2 ring-brand-600'">
+                    <div class="file-tile relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col" :class="ids.includes('{{ $asset->id }}') && 'ring-2 ring-brand-600'">
                         <x-select-tick :id="$asset->id" :name="$asset->original_name" />
-                        <div class="aspect-square bg-gray-100 flex items-center justify-center">
+                        <div class="file-pic aspect-square bg-gray-100 flex items-center justify-center">
                             @if ($asset->isImage())
                                 <img src="{{ route('assets.show', $asset) }}" alt="{{ $asset->original_name }}" loading="lazy" class="w-full h-full object-cover">
                             @elseif ($asset->isVideo())
@@ -76,7 +76,7 @@
                                     :save="route('assets.thumb.store', $asset)" :name="$asset->original_name" />
                             @endif
                         </div>
-                        <div class="p-2 text-xs space-y-1 flex-1" x-data="{ edit: false }">
+                        <div class="file-info p-2 text-xs space-y-1 flex-1" x-data="{ edit: false }">
                             <div x-show="! edit" class="flex items-center gap-1 min-w-0">
                                 <span class="font-medium text-gray-800 truncate" title="{{ $asset->original_name }}">{{ $asset->original_name }}</span>
                                 @if ($asset->canRename(auth()->user()))
@@ -97,14 +97,14 @@
                                     </div>
                                 </form>
                             @endif
-                            <div class="text-gray-500">{{ $asset->sizeLabel() }} · {{ $asset->uploader->name }} · {{ $asset->created_at->format('d M') }}</div>
+                            <div class="file-meta text-gray-500">{{ $asset->sizeLabel() }} · {{ $asset->uploader->name }} · {{ $asset->created_at->format('d M') }}</div>
                             @if ($asset->pinned)
-                                <div class="text-brand-700 inline-flex items-center gap-1"><x-icon name="pin" class="w-3.5 h-3.5" /> Pinned · kept</div>
+                                <div class="file-keep text-brand-700 inline-flex items-center gap-1"><x-icon name="pin" class="w-3.5 h-3.5" /> Pinned · kept</div>
                             @elseif ($asset->delete_after)
-                                <div class="{{ $asset->delete_after->lte(now()->addDays(\App\Models\Asset::NOTICE_DAYS)) ? 'text-red-600' : 'text-gray-500' }}">Deletes on {{ $asset->delete_after->format('d M Y') }}</div>
+                                <div class="file-keep {{ $asset->delete_after->lte(now()->addDays(\App\Models\Asset::NOTICE_DAYS)) ? 'text-red-600' : 'text-gray-500' }}">Deletes on {{ $asset->delete_after->format('d M Y') }}</div>
                             @endif
                             @if ($asset->canLink(auth()->user()) && $linkRows->isNotEmpty())
-                                <form method="POST" action="{{ route('assets.link', $asset) }}">
+                                <form method="POST" action="{{ route('assets.link', $asset) }}" class="file-post">
                                     @csrf @method('PATCH')
                                     <label class="sr-only" for="post-{{ $asset->id }}">Post for {{ $asset->original_name }}</label>
                                     <select id="post-{{ $asset->id }}" name="calendar_item_id" onchange="this.form.requestSubmit()"
@@ -119,10 +119,10 @@
                                     </select>
                                 </form>
                             @elseif ($asset->item)
-                                <div class="text-purple-700">Post: {{ $asset->item->post_date?->format('d M') ?? 'no date' }}</div>
+                                <div class="file-post text-purple-700">Post: {{ $asset->item->post_date?->format('d M') ?? 'no date' }}</div>
                             @endif
                         </div>
-                        <div class="px-2 pb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <div class="file-actions px-2 pb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <a href="{{ route('assets.download', $asset) }}" class="text-brand-600 hover:underline inline-flex items-center gap-1"><x-icon name="download" class="w-4 h-4" /> Download</a>
                             @if ($asset->canPin(auth()->user()))
                                 <form method="POST" action="{{ route('assets.pin', $asset) }}">
@@ -149,11 +149,12 @@
             {{ $assets->links() }}
             @else
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-sm text-gray-600">Final files of every Published post, newest first. They update by themselves; nothing to upload here.</p>
+                    <p class="text-sm text-gray-600">Final files of every Published post. They update by themselves; nothing to upload here.</p>
                     @if ($months->count() > 1)
                         <form method="GET">
                             <input type="hidden" name="client" value="{{ $client->id }}">
                             <input type="hidden" name="folder" value="{{ $folder }}">
+                            @if ($sort !== 'newest')<input type="hidden" name="sort" value="{{ $sort }}">@endif
                             <select name="month" onchange="this.form.submit()" aria-label="Month" class="border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]">
                                 <option value="">All months</option>
                                 @foreach ($months as $m)
@@ -164,12 +165,12 @@
                     @endif
                 </div>
 
-                <x-select-files type="media" :files="$media->getCollection()->mapWithKeys(fn ($m) => [$m->id => ['size' => 0, 'del' => false, 'pin' => false]])">
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                <x-select-files type="media" :sort="$sort" :sorts="$sorts" :files="$media->getCollection()->mapWithKeys(fn ($m) => [$m->id => ['size' => 0, 'del' => false, 'pin' => false]])">
+                <div class="files-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                     @forelse ($media as $m)
-                        <div :class="ids.includes('{{ $m->id }}') && 'ring-2 ring-brand-600'" class="relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col">
+                        <div :class="ids.includes('{{ $m->id }}') && 'ring-2 ring-brand-600'" class="file-tile relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col">
                             <x-select-tick :id="$m->id" :name="$m->original_name" />
-                            <div class="aspect-square bg-gray-100 flex items-center justify-center">
+                            <div class="file-pic aspect-square bg-gray-100 flex items-center justify-center">
                                 @if ($m->kind === 'video')
                                     <x-video-tile :src="route('media.show', $m)" :name="$m->original_name" :save="route('media.thumb.store', $m)"
                                         :thumb="$m->thumb_path ? route('media.thumb', $m) : (isset($covers[$m->content_version_id]) ? route('media.show', $covers[$m->content_version_id]) : null)" />
@@ -177,14 +178,14 @@
                                     <img src="{{ route('media.show', $m) }}" alt="{{ $m->original_name }}" loading="lazy" class="w-full h-full object-cover">
                                 @endif
                             </div>
-                            <div class="p-2 text-xs space-y-1 flex-1">
+                            <div class="file-info file-info-post p-2 text-xs space-y-1 flex-1">
                                 <div class="font-medium text-gray-800">
                                     {{ $m->post_date ? \Illuminate\Support\Carbon::parse($m->post_date)->format('d M Y') : 'No date' }}
                                     · {{ ucfirst($m->post_type) }}@if ($m->post_type === 'carousel') slide {{ $m->sort_order }}@endif
                                 </div>
                                 <div class="text-gray-500 truncate" title="{{ $m->original_name }}">{{ $m->original_name }}</div>
                             </div>
-                            <div class="px-2 pb-2 flex items-center gap-3 text-xs">
+                            <div class="file-actions px-2 pb-2 flex items-center gap-3 text-xs">
                                 <a href="{{ route('media.download', $m) }}" class="text-brand-600 hover:underline inline-flex items-center gap-1"><x-icon name="download" class="w-4 h-4" /> Download</a>
                                 <a href="{{ route('contents.show', $m->post_id) }}" class="text-gray-600 hover:underline">Open post</a>
                             </div>

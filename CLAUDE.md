@@ -163,6 +163,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   posts still being worked on stay on the server. A cloud without keys in the `.env` = those files stay on the server. Cloud files open
   through a 3-hour signed link. One failed move pauses that cloud's moves for 15 minutes. `storage:cleanup` at 03:45 (+ Admin bell when
   a cloud passes 8.5 GB, weekly). Settings > Storage (Admin): each place's size, files per place, what moves or goes next.
+- Assets: views Large / Medium / List (kept per browser, `.files-grid` in app.css) and sort (Newest, Name; Biggest only for Brand files).
 - Assets: "Select" (Brand files and both Published folders) ticks several files of the page: Download (one ZIP, max 300 MB together; one file = the file itself),
   and for Brand files Pin, put under a post, Delete, each only for the files that person may change (the rest are left out and counted).
 - Assets: "Rename" on each file (uploader, Admin or any team member of the brand; a Customer only their own files); the extension stays.

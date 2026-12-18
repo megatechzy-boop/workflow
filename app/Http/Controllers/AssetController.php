@@ -57,25 +57,32 @@ class AssetController extends Controller
             'videos' => Asset::where('client_id', $client->id)->where('mime', 'like', 'video/%')->count()];
         $kind = in_array($request->kind, ['photos', 'videos'], true) ? $request->kind : null;
 
+        // A post's file has no size in the database, so size is only for Brand files
+        $sorts = ['newest' => 'Newest first', 'name' => 'Name A to Z'] + ($folder === 'files' ? ['size' => 'Biggest first'] : []);
+        $sort = is_string($request->sort) && isset($sorts[$request->sort]) ? $request->sort : 'newest';
+
         if (in_array($folder, ['videos', 'photos'], true)) {
             $query = $published($folder === 'videos' ? 'video' : 'image');
             $months = (clone $query)->pluck('post_date')->filter()->map(fn ($d) => substr((string) $d, 0, 7))->unique()->sortDesc()->values();
             $month = $months->contains($request->month) ? $request->month : null;
             $media = $query
                 ->when($month, fn ($q) => $q->whereBetween('items.post_date', [$month.'-01', \Illuminate\Support\Carbon::parse($month.'-01')->endOfMonth()->toDateString().' 23:59:59']))
+                ->when($sort === 'name', fn ($q) => $q->orderBy('content_media.original_name'))
                 ->orderByDesc('items.post_date')->orderByDesc('contents.id')->orderBy('content_media.sort_order')
                 ->paginate(40)->withQueryString();
             // A reel's cover is its video's picture
             $covers = ContentMedia::whereIn('content_version_id', $media->pluck('content_version_id'))->where('kind', 'cover')->pluck('id', 'content_version_id');
 
-            return view('assets.index', compact('brands', 'client', 'folders', 'folder', 'media', 'months', 'month', 'covers'));
+            return view('assets.index', compact('brands', 'client', 'folders', 'folder', 'media', 'months', 'month', 'covers', 'sort', 'sorts'));
         }
 
         $assets = Asset::with(['uploader', 'item'])
             ->where('client_id', $client->id)
             ->when($request->item, fn ($q, $id) => $q->where('calendar_item_id', $id))
             ->when($kind, fn ($q, $k) => $q->where('mime', 'like', ($k === 'photos' ? 'image' : 'video').'/%'))
-            ->latest()
+            ->when($sort === 'name', fn ($q) => $q->orderBy('original_name'))
+            ->when($sort === 'size', fn ($q) => $q->orderByDesc('size'))
+            ->latest()->latest('id')
             ->paginate(40)
             ->withQueryString();
 
@@ -86,7 +93,7 @@ class AssetController extends Controller
                 ->whereBetween('post_date', [today()->subMonth()->startOfMonth(), today()->addMonths(2)->endOfMonth()])->orderBy('post_date')->get()
             : collect();
 
-        return view('assets.index', compact('brands', 'client', 'assets', 'folders', 'folder', 'kinds', 'kind', 'linkRows'));
+        return view('assets.index', compact('brands', 'client', 'assets', 'folders', 'folder', 'kinds', 'kind', 'linkRows', 'sort', 'sorts'));
     }
 
     public function store(Request $request): RedirectResponse

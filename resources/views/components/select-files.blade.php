@@ -1,8 +1,10 @@
-@props(['files', 'type' => null, 'rows' => null])
+@props(['files', 'type' => null, 'rows' => null, 'sort' => 'newest', 'sorts' => []])
 {{-- Tick several files of this page (tiles carry x-select-tick). $files: id => [size (0 = not known), del, pin]; $rows: posts to put them under --}}
 @php($rows ??= collect())
 <div x-data="{
         on: false, ids: [], busy: false,
+        view: $el.dataset.view,
+        show(view) { this.view = this.$root.dataset.view = view; try { localStorage.filesView = view } catch (e) {} },
         files: @js((object) $files->all()),
         count(what) { return this.ids.filter((id) => this.files[id]?.[what]).length },
         get bytes() { return this.ids.reduce((sum, id) => sum + (this.files[id]?.size || 0), 0) },
@@ -13,9 +15,27 @@
             const n = this.count('del'), left = this.ids.length - n;
             return `Delete ${n} ${n === 1 ? 'file' : 'files'}? This cannot be undone.` + (left ? ` ${left} uploaded by others will stay.` : '');
         },
-    }" @keydown.escape.window="on && stop()" class="space-y-4" :class="on && 'pb-40'">
+    }" @keydown.escape.window="on && stop()" class="space-y-4" :class="on && 'pb-40'" data-view="medium">
+    {{-- Large / Medium / List, kept per browser; set before the files are drawn, so nothing jumps (look: .files-grid in app.css) --}}
+    <script>try { if (['large', 'list'].includes(localStorage.filesView)) document.currentScript.parentElement.dataset.view = localStorage.filesView } catch (e) {}</script>
     @if ($files->count() > 1)
-        <div class="flex justify-end">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <form method="GET" class="mr-auto">
+                @foreach (request()->only(['client', 'folder', 'kind', 'item', 'month']) as $key => $value)
+                    @if (is_string($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
+                @endforeach
+                <select name="sort" onchange="this.form.submit()" aria-label="Sort files" class="border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]">
+                    @foreach ($sorts as $key => $label)
+                        <option value="{{ $key }}" @selected($sort === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </form>
+            <div class="flex p-1 gap-1 rounded-xl bg-gray-100" role="radiogroup" aria-label="View">
+                @foreach (['large' => ['Large', 'photo'], 'medium' => ['Medium', 'grid'], 'list' => ['List', 'menu']] as $key => [$label, $icon])
+                    <button type="button" role="radio" title="{{ $label }}" aria-label="{{ $label }}" @click="show('{{ $key }}')" :aria-checked="view === '{{ $key }}'"
+                        :class="view === '{{ $key }}' ? 'bg-white shadow-sm text-brand-600' : 'text-gray-500'" class="w-10 h-9 inline-flex items-center justify-center rounded-lg"><x-icon :name="$icon" class="w-5 h-5" /></button>
+                @endforeach
+            </div>
             <button type="button" @click="on ? stop() : on = true" class="px-4 min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50">
                 <x-icon name="tick" class="w-4 h-4" x-show="! on" /> <span x-text="on ? 'Cancel' : 'Select'">Select</span>
             </button>
