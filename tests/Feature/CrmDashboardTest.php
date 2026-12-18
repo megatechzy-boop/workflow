@@ -71,6 +71,29 @@ class CrmDashboardTest extends TestCase
             ->assertSee('Tara Lead')->assertDontSee('Ravi Kumar');
     }
 
+    public function test_admin_home_has_overview_and_sales_tabs(): void
+    {
+        $this->lead($this->sam, '9000000001', 'Ravi Kumar');
+        $this->lead($this->tara, '9000000003', 'Tara Lead', 'proposal');
+        $sales = route('dashboard', ['tab' => 'sales']);
+
+        $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()
+            ->assertSee('Needs you today')->assertSee($sales)->assertDontSee('Leads per day');
+
+        // Stage links and the person filter stay on the Sales tab
+        $this->actingAs($this->admin)->get($sales)->assertOk()
+            ->assertSee('Leads per day')->assertSee('Ravi Kumar')->assertDontSee('Needs you today')
+            ->assertSee('name="tab" value="sales"', false)
+            ->assertSee(route('dashboard', ['tab' => 'sales', 'stage' => 'proposal']));
+        $this->actingAs($this->admin)->get(route('dashboard', ['tab' => 'sales', 'person' => $this->tara->id]))->assertOk()
+            ->assertSee('Tara Lead')->assertDontSee('Ravi Kumar');
+
+        // Only the Admin has the tabs
+        $designer = User::factory()->create(['role' => Role::GraphicDesigner]);
+        $this->actingAs($designer)->get($sales)->assertOk()->assertDontSee('Leads per day')->assertDontSee('tab=sales');
+        $this->actingAs($this->sam)->get(route('dashboard'))->assertOk()->assertDontSee('tab=sales');
+    }
+
     public function test_person_filter_is_ignored_for_a_sales_executive(): void
     {
         $this->lead($this->tara, '9000000003', 'Tara Lead');

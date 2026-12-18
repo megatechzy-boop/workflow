@@ -14,13 +14,19 @@
     <x-slot name="greeting">{{ $welcome }}</x-slot>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
+            @if ($homeTab)
+                <h2 class="sr-only">Sales dashboard</h2>
+                @include('dashboard._tabs', ['tab' => 'sales'])
+            @else
             <div>
                 <h2 class="lg:hidden font-bold text-2xl text-gray-900 tracking-tight">{{ $welcome }}</h2>
                 <p class="text-sm text-gray-500">Your sales overview for the last {{ \App\Http\Controllers\CrmDashboardController::DAYS }} days.</p>
             </div>
+            @endif
             <div class="flex flex-wrap items-center gap-2">
                 @if ($user->isAdmin())
                     <form method="GET" action="{{ route($route) }}">
+                        @if ($homeTab)<input type="hidden" name="tab" value="sales">@endif
                         <select name="person" onchange="this.form.submit()" aria-label="Sales person" class="min-h-[44px] rounded-xl border-gray-200 text-sm">
                             <option value="">Whole team</option>
                             @foreach ($people as $p)
@@ -68,7 +74,7 @@
                     <div class="card p-4 sm:p-5">
                         <div class="flex items-center justify-between"><span class="text-sm text-gray-500">Money received</span>
                             <span class="px-2 py-0.5 rounded-md text-xs font-semibold {{ $money['now'] >= $money['before'] ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-700' }}">{{ $money['now'] >= $money['before'] ? 'Up' : 'Down' }}</span></div>
-                        <div class="mt-3 flex items-end justify-between gap-2"><span class="text-3xl font-bold text-gray-900">{{ $inr($money['now']) }}</span><span class="text-xs text-gray-400">{{ $inr($money['before']) }} before · all clients</span></div>
+                        <div class="mt-3 flex flex-wrap items-end justify-between gap-2"><span class="text-3xl font-bold text-gray-900">{{ $inr($money['now']) }}</span><span class="text-xs text-gray-400">{{ $inr($money['before']) }} before · all clients</span></div>
                     </div>
                 @endif
             </div>
@@ -113,7 +119,7 @@
                         <h3 class="font-semibold text-gray-900">Open leads</h3>
                         <div class="flex flex-wrap gap-1 text-sm">
                             @foreach (['all' => 'All'] + array_intersect_key(\App\Models\Lead::STATUSES, array_flip(\App\Models\Lead::OPEN)) as $key => $label)
-                                <a href="{{ route($route, array_filter(['stage' => $key === 'all' ? null : $key, 'person' => $person])) }}"
+                                <a href="{{ route($route, array_filter(['tab' => $homeTab ? 'sales' : null, 'stage' => $key === 'all' ? null : $key, 'person' => $person])) }}"
                                    class="px-2.5 py-1 rounded-lg {{ $stage === $key ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-gray-500 hover:text-gray-800' }}">
                                     {{ $label }} <span class="text-xs text-gray-400">{{ $key === 'all' ? $stageCounts->sum() : ($stageCounts[$key] ?? 0) }}</span></a>
                             @endforeach

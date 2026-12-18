@@ -2,7 +2,8 @@
 <x-app-layout>
     @php($inr = fn ($n) => '₹'.number_format($n))
     <x-slot name="header">
-        <h2 class="font-bold text-2xl text-gray-900 tracking-tight">Dashboard</h2>
+        <h2 class="sr-only">Dashboard</h2>
+        @include('dashboard._tabs', ['tab' => 'overview'])
     </x-slot>
 
     <div class="py-6">

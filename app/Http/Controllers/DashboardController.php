@@ -27,6 +27,10 @@ class DashboardController extends Controller
             return app(CrmDashboardController::class)($request);
         }
         $user = $request->user();
+        // Admin: Home has two tabs, Overview and Sales (the Sales Dashboard)
+        if ($user->isAdmin() && $request->tab === 'sales') {
+            return app(CrmDashboardController::class)($request);
+        }
         if ($user->isAdmin()) {
             return view('dashboard.admin', AdminHome::data($user) + [
                 'attendance' => Attendance::summary($user),

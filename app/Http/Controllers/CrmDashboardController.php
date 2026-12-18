@@ -80,8 +80,10 @@ class CrmDashboardController extends Controller
 
         return view('crm.dashboard', [
             'user' => $user, 'people' => $people, 'person' => $person,
-            'attendance' => $request->routeIs('dashboard') ? Attendance::summary($user) : null,
+            // Check in / out: only a Sales Executive's Home (the Admin's is on the Overview tab)
+            'attendance' => $user->isSalesExecutive() ? Attendance::summary($user) : null,
             'route' => $request->routeIs('dashboard') ? 'dashboard' : 'crm.dashboard',
+            'homeTab' => $user->isAdmin() && $request->routeIs('dashboard'), // Admin's Home > Sales tab
             'cards' => [
                 'new' => [$newNow, $newBefore],
                 'won' => [$wonNow, $wonBefore, $newNow ? (int) round($wonNow * 100 / $newNow) : 0],
