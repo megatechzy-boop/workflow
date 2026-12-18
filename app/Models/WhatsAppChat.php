@@ -77,6 +77,13 @@ class WhatsAppChat extends Model
         return $keys->map(fn ($key) => array_filter(['client' => $clients[$key] ?? null, 'lead' => $leads[$key] ?? null]))->filter()->all();
     }
 
+    /** Is this number already known: any lead (also another person's) or a client */
+    public static function isClientOrLead(self $chat): bool
+    {
+        return Lead::where('phone_key', $chat->phone_key)->orWhere('whatsapp_chat_id', $chat->id)->exists()
+            || Client::whereNotNull('phone')->pluck('phone')->contains(fn ($p) => MetaLead::phoneKey($p) === $chat->phone_key);
+    }
+
     /** The team member who handles this chat (null = everyone) */
     public function handler(): BelongsTo
     {

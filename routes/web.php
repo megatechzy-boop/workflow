@@ -283,6 +283,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('whatsapp/templates/ready', [WhatsAppController::class, 'readyTemplates'])->name('whatsapp.templates.ready');
     Route::post('whatsapp/templates', [WhatsAppController::class, 'storeTemplate'])->name('whatsapp.templates.store');
     Route::delete('whatsapp/templates', [WhatsAppController::class, 'destroyTemplate'])->name('whatsapp.templates.destroy');
+    Route::put('whatsapp/menu', [\App\Http\Controllers\WhatsAppToolsController::class, 'menu'])->name('whatsapp.menu');
     Route::post('whatsapp/replies', [\App\Http\Controllers\WhatsAppToolsController::class, 'storeReply'])->name('whatsapp.replies.store');
     Route::put('whatsapp/replies/{reply}', [\App\Http\Controllers\WhatsAppToolsController::class, 'updateReply'])->name('whatsapp.replies.update');
     Route::delete('whatsapp/replies/{reply}', [\App\Http\Controllers\WhatsAppToolsController::class, 'destroyReply'])->name('whatsapp.replies.destroy');

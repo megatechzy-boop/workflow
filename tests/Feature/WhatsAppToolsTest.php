@@ -221,6 +221,46 @@ class WhatsAppToolsTest extends TestCase
         $this->assertNull($reply->fresh());
     }
 
+    public function test_auto_menu_answers_only_a_new_number_once_and_its_buttons(): void
+    {
+        $this->fakeMeta();
+        $sent = fn () => \App\Models\WhatsAppMessage::where('direction', 'out')->count();
+        $this->in('off', 'Hi', '919000000010');
+        $this->assertSame(0, $sent()); // off until turned on
+
+        $menu = \App\Models\WhatsAppMenu::current();
+        $form = ['enabled' => 1, 'greeting' => 'Hi {name}, welcome.', 'buttons' => [['title' => 'Packages', 'answer' => 'Tell us your city.'], ['title' => 'Talk to team', 'answer' => 'We will reply.'], ['title' => '', 'answer' => '']]];
+        $this->actingAs($this->manager)->put(route('admin.whatsapp.menu'), $form)->assertForbidden();
+        $this->actingAs($this->admin)->put(route('admin.whatsapp.menu'), ['buttons' => [['title' => str_repeat('x', 21), 'answer' => 'a']]] + $form)->assertSessionHasErrors('buttons.0.title');
+        $this->put(route('admin.whatsapp.menu'), $form)->assertSessionHasNoErrors();
+        $this->assertCount(2, \App\Models\WhatsAppMenu::sole()->buttons);
+        $this->get(route('admin.whatsapp.settings'))->assertOk()->assertSee('Auto menu')->assertSee('Tell us your city.');
+
+        $this->in('a', 'Hi');
+        Http::assertSent(fn (Request $r) => ($r['type'] ?? '') === 'interactive' && $r['interactive']['body']['text'] === 'Hi there, welcome.'
+            && count($r['interactive']['action']['buttons']) === 2 && $r['interactive']['action']['buttons'][0]['reply'] === ['id' => 'menu-0', 'title' => 'Packages']);
+        $chat = WhatsAppChat::where('wa_id', '919822233344')->sole();
+        $this->assertSame(1, $chat->unread); // still waits for the team
+        $this->assertNotNull($chat->waiting_since);
+
+        $tap = fn (string $id) => WhatsApp::handle(['entry' => [['changes' => [['field' => 'messages', 'value' => ['messages' => [['from' => '919822233344', 'id' => $id,
+            'timestamp' => (string) time(), 'type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => 'menu-0', 'title' => 'Packages']]]]]]]]]]);
+        $tap('b');
+        $tap('b'); // Meta sends the same webhook again
+        $this->in('c', 'Solapur');
+        $this->assertSame(2, $sent()); // greeting + one answer, nothing for the next text
+        $this->assertSame('Tell us your city.', $chat->messages()->where('direction', 'out')->latest('id')->first()->body);
+
+        // known numbers get nothing: the old chat, a client, a lead, a phone contact
+        Client::create(['name' => 'Old client', 'phone' => '90000 00011']);
+        Lead::create(['name' => 'L', 'phone' => '9000000012', 'channel' => 'manual', 'assigned_to' => $this->sam->id]);
+        WhatsAppChat::create(['wa_id' => '919000000013', 'name' => 'Mom', 'is_phone_contact' => true]);
+        foreach (['10', '11', '12', '13'] as $n) {
+            $this->in('k'.$n, 'Hi', '9190000000'.$n);
+        }
+        $this->assertSame(2, $sent());
+    }
+
     public function test_ai_draft_is_off_until_switched_on_and_never_sends(): void
     {
         $chat = $this->chat();

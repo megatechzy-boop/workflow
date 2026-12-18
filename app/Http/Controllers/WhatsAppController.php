@@ -243,7 +243,7 @@ class WhatsAppController extends Controller
 
         return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error, 'templates' => $templates, 'templatesError' => $templatesError,
             'spend' => $spend, 'spendError' => $spendError, 'perClient' => $perClient,
-            'readyTemplates' => WhatsAppTemplates::ready(), 'replies' => WhatsAppReply::orderBy('title')->get(),
+            'readyTemplates' => WhatsAppTemplates::ready(), 'replies' => WhatsAppReply::orderBy('title')->get(), 'menu' => \App\Models\WhatsAppMenu::current(),
             'webhook' => route('whatsapp.webhook'), 'hasVerifyToken' => (bool) config('services.whatsapp.verify_token'),
             'appId' => config('services.meta.app_id'), 'signupConfig' => config('services.whatsapp.signup_config_id'),
             'chats' => WhatsAppChat::count(), 'lastIn' => WhatsAppMessage::where('direction', 'in')->max('sent_at')]);

@@ -28,12 +28,29 @@ class WhatsApp
 
     // ---- Sending -------------------------------------------------------------------------------
 
-    public static function sendText(WhatsAppChat $chat, string $text, User $user): WhatsAppMessage
+    public static function sendText(WhatsAppChat $chat, string $text, ?User $user): WhatsAppMessage
     {
         self::needsWindow($chat);
         $id = self::send($chat->wa_id, ['type' => 'text', 'text' => ['body' => $text, 'preview_url' => true]]);
 
         return self::saveOut($chat, $user, $id, ['type' => 'text', 'body' => $text]);
+    }
+
+    /**
+     * The app's own message with up to 3 buttons to tap; the tap comes back as button_reply with the id menu-0, menu-1…
+     *
+     * @param  array<int, string>  $titles  max 20 letters each
+     */
+    public static function sendButtons(WhatsAppChat $chat, string $text, array $titles): WhatsAppMessage
+    {
+        self::needsWindow($chat);
+        $buttons = [];
+        foreach ($titles as $i => $title) {
+            $buttons[] = ['type' => 'reply', 'reply' => ['id' => 'menu-'.$i, 'title' => $title]];
+        }
+        $id = self::send($chat->wa_id, ['type' => 'interactive', 'interactive' => ['type' => 'button', 'body' => ['text' => $text], 'action' => ['buttons' => $buttons]]]);
+
+        return self::saveOut($chat, null, $id, ['type' => 'text', 'body' => $text."\n\n".implode(' ', array_map(fn ($t) => "[{$t}]", $titles))]);
     }
 
     /** PDF / photo from the inbox (inside the 24-hour window) */
@@ -150,7 +167,7 @@ class WhatsApp
         $message = $chat->messages()->create($data + ['wamid' => $wamid ?: null, 'direction' => 'out', 'source' => 'app',
             'user_id' => $user?->id, 'status' => 'sent', 'sent_at' => now()]);
         // a person's message answers the client; the app's own (welcome, reminders) does not
-        $chat->update(['last_message_at' => now(), 'unread' => 0] + ($user ? ['waiting_since' => null] : []));
+        $chat->update(['last_message_at' => now()] + ($user ? ['unread' => 0, 'waiting_since' => null] : []));
 
         return $message;
     }
@@ -264,13 +281,14 @@ class WhatsApp
         foreach ($value['messages'] ?? [] as $m) {
             $chat = self::chat($m['from'] ?? '', $names[$m['from'] ?? ''] ?? null);
             $hadUnread = $chat->unread > 0;
-            if (self::store($m, 'in', null, $chat->wa_id)) {
+            if ($saved = self::store($m, 'in', null, $chat->wa_id)) {
                 $chat->increment('unread');
                 if (! $hadUnread && $chat->isVisible()) { // one alert per waiting chat, not one per message; none for personal contacts
                     $people = self::team()->filter(fn (User $u) => ! $u->isSalesExecutive() || $chat->isVisibleTo($u));
                     $handler = $people->where('id', $chat->assigned_to); // given to someone: only they hear of it
                     Notify::send($handler->isNotEmpty() ? $handler : $people, 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
                 }
+                WhatsAppAutoMenu::answer($chat->fresh(), $saved, $m);
             }
         }
         foreach ($value['statuses'] ?? [] as $s) {

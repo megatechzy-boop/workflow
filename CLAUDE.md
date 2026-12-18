@@ -226,6 +226,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Settings > WhatsApp: cards (number, spend, messages, templates), "Needs attention" (only when something is wrong), tabs Overview (spend) / Templates (status filter, search) / Setup (webhook, link a number).
   Inbox (`whatsapp/inbox`, like WhatsApp Web): chat list (All / Unread / 24h open, Client or Lead tag, refreshes itself) | chat (Enter sends on a computer) | details
   (client + unpaid bills for the Admin, or the lead's stage and follow-up). Phone: the list, then the chat full screen. `WhatsAppChat::people` finds the client / lead.
+  Auto menu (`WhatsAppAutoMenu`, Settings > WhatsApp > Auto menu, off until the Admin turns it on; no AI): a new number's first message ever (not a client, lead or phone contact) gets a greeting
+  with up to 3 buttons, a tapped button its own answer; the chat stays unread and in "Needs reply".
   Tools in the chat (`WhatsAppToolsController`): Quick replies (Admin writes them in Settings > WhatsApp; button or "/", `{name}`), "Needs reply" (`waiting_since`: first
   unanswered client message, longest first; a person's reply from the app, phone or Web clears it, the app's own messages do not; "No reply needed"), "Add as lead" (people with the CRM, not the
   Ops Manager; channel WhatsApp, automatic or chosen person), note + follow-up on the lead, "Who handles this chat" (not for Sales Executives; only people who may see the chat; then only they get

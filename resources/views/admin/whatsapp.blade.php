@@ -17,7 +17,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-5"
-            x-data="{ tab: @js(! $ready ? 'setup' : ($errors->hasAny(['name', 'body', 'examples', 'category', 'header']) ? 'templates' : ($errors->hasAny(['reply_title', 'reply_body']) ? 'replies' : null))) || sessionStorage.getItem('waTab') || 'overview',
+            x-data="{ tab: @js(! $ready ? 'setup' : ($errors->hasAny(['name', 'body', 'examples', 'category', 'header']) ? 'templates' : ($errors->hasAny(['reply_title', 'reply_body']) ? 'replies' : ($errors->hasAny(['greeting', 'buttons', 'buttons.*']) ? 'menu' : null)))) || sessionStorage.getItem('waTab') || 'overview',
                 go(t) { this.tab = t; sessionStorage.setItem('waTab', t); } }">
             @if (session('status'))
                 <div class="p-3 rounded bg-green-50 text-green-800 text-sm">{{ session('status') }}</div>
@@ -84,9 +84,9 @@
                     </section>
                 @endif
 
-                <div class="flex gap-1 p-1 rounded-xl bg-gray-100 w-fit text-sm" role="tablist" aria-label="WhatsApp settings">
-                    @foreach (['overview' => 'Overview', 'templates' => 'Templates', 'replies' => 'Quick replies', 'setup' => 'Setup'] as $key => $name)
-                        <button type="button" role="tab" @click="go('{{ $key }}')" :aria-selected="tab === '{{ $key }}'" class="px-4 min-h-[40px] rounded-lg font-medium"
+                <div class="flex gap-1 p-1 rounded-xl bg-gray-100 w-fit max-w-full overflow-x-auto text-sm" role="tablist" aria-label="WhatsApp settings">
+                    @foreach (['overview' => 'Overview', 'templates' => 'Templates', 'replies' => 'Quick replies', 'menu' => 'Auto menu', 'setup' => 'Setup'] as $key => $name)
+                        <button type="button" role="tab" @click="go('{{ $key }}')" :aria-selected="tab === '{{ $key }}'" class="px-4 min-h-[40px] rounded-lg font-medium whitespace-nowrap shrink-0"
                             :class="tab === '{{ $key }}' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-900'">{{ $name }}</button>
                     @endforeach
                 </div>
@@ -233,6 +233,28 @@
             @endif
 
             @if ($ready)
+                <section x-show="tab === 'menu'" x-cloak class="card p-4 space-y-4 max-w-3xl">
+                    <div>
+                        <h3 class="font-semibold text-gray-900">Auto menu <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold {{ $menu->enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700' }}">{{ $menu->enabled ? 'On' : 'Off' }}</span></h3>
+                        <p class="text-sm text-gray-600">A new number's first message gets this answer at once, with the buttons. Never sent to clients, leads, or numbers saved in the phone. The chat still waits for the team in "Needs reply".</p>
+                        <p class="text-sm text-gray-600">If the WhatsApp Business app has its own greeting message on, turn that off first, or people get two.</p>
+                    </div>
+                    <form method="POST" action="{{ route('admin.whatsapp.menu') }}" class="space-y-4">
+                        @csrf @method('PUT')
+                        <label class="flex items-center gap-2 min-h-[44px] text-sm font-semibold text-gray-900">
+                            <input type="checkbox" name="enabled" value="1" class="w-5 h-5 rounded border-gray-300 text-brand-600" @checked(old('greeting') !== null ? old('enabled') : $menu->enabled)> Send the auto menu to new numbers</label>
+                        <label class="block text-sm font-medium text-gray-700">First message (<code>{name}</code> = their first name)
+                            <textarea name="greeting" required maxlength="1000" rows="3" class="mt-1 block w-full border-gray-300 rounded-xl shadow-sm text-sm font-normal">{{ old('greeting', $menu->greeting) }}</textarea></label>
+                        @for ($i = 0; $i < App\Models\WhatsAppMenu::BUTTONS; $i++)
+                            <fieldset class="space-y-2">
+                                <legend class="text-sm font-medium text-gray-700">Button {{ $i + 1 }}{{ $i ? ' (optional)' : '' }}</legend>
+                                <input name="buttons[{{ $i }}][title]" maxlength="{{ App\Models\WhatsAppMenu::TITLE_MAX }}" value="{{ old("buttons.$i.title", $menu->buttons[$i]['title'] ?? '') }}" placeholder="Name, max {{ App\Models\WhatsAppMenu::TITLE_MAX }} letters" aria-label="Button {{ $i + 1 }} name" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]">
+                                <textarea name="buttons[{{ $i }}][answer]" maxlength="1000" rows="2" placeholder="Answer when it is tapped" aria-label="Button {{ $i + 1 }} answer" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm">{{ old("buttons.$i.answer", $menu->buttons[$i]['answer'] ?? '') }}</textarea>
+                            </fieldset>
+                        @endfor
+                        <button class="px-4 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold">Save</button>
+                    </form>
+                </section>
                 <section x-show="tab === 'replies'" x-cloak class="card p-4 space-y-4 max-w-3xl">
                     <div>
                         <h3 class="font-semibold text-gray-900">Quick replies</h3>

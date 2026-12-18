@@ -39,7 +39,7 @@ class WhatsAppMessage extends Model
         return match (true) {
             $this->direction === 'in' => $this->chat?->title() ?? 'Customer',
             $this->source === 'phone' => 'WhatsApp app / Web',
-            default => $this->user?->name ?? 'Workflow',
+            default => $this->user?->name ?? 'Automatic',
         };
     }
 }

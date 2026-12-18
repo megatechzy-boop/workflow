@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\SalesDocument;
 use App\Models\WhatsAppChat;
+use App\Models\WhatsAppMenu;
 use App\Models\WhatsAppReply;
 use App\Support\CaptionAi;
 use App\Support\LeadIntake;
@@ -123,6 +124,27 @@ class WhatsAppToolsController extends WhatsAppController
         $reply->delete();
 
         return back()->with('status', 'Quick reply deleted.');
+    }
+
+    /** Settings > WhatsApp > Auto menu */
+    public function menu(Request $request): RedirectResponse
+    {
+        $max = WhatsAppMenu::TITLE_MAX;
+        $data = $request->validate([
+            'greeting' => ['required', 'string', 'max:1000'],
+            'buttons' => ['required', 'array', 'max:'.WhatsAppMenu::BUTTONS],
+            'buttons.*.title' => ['nullable', 'string', 'max:'.$max, 'distinct:ignore_case', 'required_with:buttons.*.answer'],
+            'buttons.*.answer' => ['nullable', 'string', 'max:1000', 'required_with:buttons.*.title'],
+        ], ['buttons.*.title.max' => "A button can have at most {$max} letters.", 'buttons.*.title.distinct' => 'Each button needs its own name.',
+            'buttons.*.*.required_with' => 'A button needs both a name and an answer.']);
+        $buttons = array_values(array_filter($data['buttons'], fn ($b) => filled($b['title'] ?? null)));
+        if (! $buttons) {
+            return back()->withInput()->withErrors(['greeting' => 'Fill in at least one button.']);
+        }
+        $menu = WhatsAppMenu::current();
+        $menu->fill(['enabled' => $request->boolean('enabled'), 'greeting' => $data['greeting'], 'buttons' => $buttons])->save();
+
+        return back()->with('status', $menu->enabled ? 'Auto menu saved. It is on.' : 'Auto menu saved. It is off.');
     }
 
     private function replyData(Request $request): array
