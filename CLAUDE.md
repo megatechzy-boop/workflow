@@ -83,6 +83,9 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   whose editor has not started (Upload reel only, for the editor). Only these three (owner's rule).
   Team (not Designers / Editors, not the Customer) puts any Brand file under a post with the "Post" picker on Assets (`assets.link`; the row's
   Designer / Editor is told), for files the Customer sent to Brand files.
+- Admin's Home (`App\Support\AdminHome`, `dashboard/admin`; everyone else keeps `dashboard.blade.php`): cards (payment pending, received this month, follow-ups, late tasks),
+  "Needs you today" (only what is pending, one line per kind with a count), "Team today" (check-in, pending + late tasks), Pending bills (sent, unpaid, oldest due first),
+  This week, Brands (most behind first). No charts there: they are on Sales > Dashboard.
 - Task page: "Files for this post" shows the row's files (Customer / team uploads: picture or video player + Download) above the upload box;
   the Tasks list tags rows that have files. The Designer / Editor of a row can always open its files.
 - Designers/Editors never see caption, hashtags or approver, and only see formats for their role.

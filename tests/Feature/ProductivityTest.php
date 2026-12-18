@@ -61,7 +61,7 @@ class ProductivityTest extends TestCase
         $admin = User::factory()->create(['role' => Role::Admin]);
         $this->actingAs($admin)->get('/dashboard')->assertOk()
             ->assertSee('This week')->assertSee('Brands · November', false)->assertSee('Acme')
-            ->assertSee('Overdue since 02 Nov'); // the team's late tasks
+            ->assertSee('Needs you today')->assertSee('1 late')->assertDontSee(' behind'); // the team's late task
     }
 
     public function test_customer_row_upload_notifies_designer_and_smm(): void

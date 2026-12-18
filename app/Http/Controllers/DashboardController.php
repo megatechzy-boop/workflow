@@ -13,6 +13,7 @@ use App\Models\Content;
 use App\Models\Invoice;
 use App\Models\PointEntry;
 use App\Models\Task;
+use App\Support\AdminHome;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -26,6 +27,13 @@ class DashboardController extends Controller
             return app(CrmDashboardController::class)($request);
         }
         $user = $request->user();
+        if ($user->isAdmin()) {
+            return view('dashboard.admin', AdminHome::data($user) + [
+                'attendance' => Attendance::summary($user),
+                'week' => $this->week($user),
+                'brands' => collect($this->brandProgress($user))->sortByDesc('behind')->values()->all(), // most behind first
+            ]);
+        }
         $cards = [];
         $awaiting = [ContentStatus::Submitted, ContentStatus::Resubmitted];
 
@@ -165,6 +173,8 @@ class DashboardController extends Controller
                 'planned' => $rows->count(),
                 'live' => $statuses->filter(fn ($s) => $s === ContentStatus::Published)->count(),
                 'ready' => $statuses->filter(fn ($s) => in_array($s, [ContentStatus::Approved, ContentStatus::Scheduled], true))->count(),
+                // post date already gone and still not live
+                'behind' => $rows->filter(fn ($i) => $i->post_date->lt(today()) && $i->task?->contents->first()?->status !== ContentStatus::Published)->count(),
                 'quota' => $quota ?: null,
                 'url' => route('calendars.show', $rows->first()->calendar),
             ];
