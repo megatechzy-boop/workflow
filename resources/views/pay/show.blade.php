@@ -23,6 +23,41 @@
                 <span class="text-gray-600">Amount due</span>
                 <span class="text-2xl font-bold text-gray-900">₹{{ number_format($due) }}</span>
             </div>
+            @php($upiLink = $invoice->upiLink())
+            @if ($upiLink)
+                {{-- Our own UPI ID: straight to the bank account, no gateway in between --}}
+                <section class="rounded-2xl border-2 border-brand-600 p-4 space-y-3" x-data="{ copied: false }">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-semibold text-gray-900">Pay by UPI</h2>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">FREE · no charge</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-gray-50 font-semibold text-gray-900 break-all">{{ config('business.bank.upi') }}</span>
+                        <button type="button" class="shrink-0 px-4 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold"
+                            @click="navigator.clipboard.writeText(@js(config('business.bank.upi'))).then(() => { copied = true; setTimeout(() => copied = false, 3000) })" x-text="copied ? 'Copied' : 'Copy'">Copy</button>
+                    </div>
+                    <p class="text-sm text-gray-600">On this phone: copy the UPI ID, open GPay, PhonePe or Paytm and pay ₹{{ number_format($due) }}.</p>
+                    <div class="text-center">
+                        <img id="upi-qr" alt="UPI QR code to pay ₹{{ number_format($due) }}" width="180" height="180" class="mx-auto rounded-xl bg-white p-2">
+                        <p class="text-sm text-gray-600">From another phone: scan with any UPI app</p>
+                    </div>
+                    <p class="text-xs text-gray-500">After paying, send us the screenshot on WhatsApp. We check it and send your receipt.</p>
+                    <script>document.addEventListener('DOMContentLoaded', () => renderQr(document.getElementById('upi-qr'), @js($upiLink), 360));</script>
+                </section>
+
+                <section class="rounded-2xl border border-gray-200 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-semibold text-gray-900">Card / netbanking</h2>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700">Charge may apply</span>
+                    </div>
+                    <p class="text-sm text-gray-600">A {{ $company }} charge may be added and is shown before you pay. Your receipt comes by itself.</p>
+                    <template x-if="!paid">
+                        <button type="button" @click="pay()" :disabled="busy"
+                            class="w-full min-h-[48px] rounded-xl border-2 border-brand-600 text-brand-700 font-semibold disabled:opacity-60"
+                            x-text="busy ? 'Opening {{ $company }}…' : 'Pay ₹{{ number_format($due) }}'"></button>
+                    </template>
+                </section>
+            @else
             @if ($cashfree)
                 <p class="text-sm text-gray-600">Pay by UPI, card or netbanking. Any extra charge is shown before you pay.</p>
             @else
@@ -36,6 +71,7 @@
                     class="w-full min-h-[48px] rounded-xl bg-brand-600 text-white font-semibold disabled:opacity-60"
                     x-text="busy ? 'Opening {{ $company }}…' : 'Pay ₹{{ number_format($due) }}'"></button>
             </template>
+            @endif
         @else
             <div class="p-3 rounded bg-green-50 text-green-800 text-sm">This bill is fully paid. Thank you!</div>
         @endif

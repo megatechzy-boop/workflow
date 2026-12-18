@@ -69,7 +69,7 @@ class WhatsAppSendTest extends TestCase
         $made = collect(Http::recorded())->map(fn ($pair) => $pair[0])
             ->filter(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), '/WABA1/message_templates'))->values();
         $this->assertSame(['lead_welcome', 'follow_up_reminder', 'bill_document', 'payment_reminder',
-            'missed_call', 'package_details', 'sales_proposal', 'meeting_confirmed', 'enquiry_follow_up',
+            'missed_call', 'package_details', 'sales_proposal', 'meeting_confirmed', 'enquiry_follow_up', 'bill_with_payment',
             'bill_ready', 'payment_received', 'post_published', 'files_expiring', 'client_onboarding', 'report_ready', 'approval_pending', 'video_needed'], $made->map(fn ($r) => $r['name'])->all());
         // the sales PDFs carry a document header; each body has a sample per blank
         $this->assertSame('DOCUMENT', $made[6]['components'][0]['format']);
@@ -150,6 +150,37 @@ class WhatsAppSendTest extends TestCase
         $this->assertCount(1, $this->sent());
     }
 
+    public function test_bill_message_has_upi_and_link_once_approved_and_live(): void
+    {
+        config(['business.bank.upi' => 'biz@upi', 'services.cashfree' => ['app_id' => 'TEST1', 'secret' => 's'], 'services.razorpay.key_id' => null]);
+        $client = Client::create(['name' => 'Sunrise Yoga', 'phone' => '9822233344']);
+        $bill = Invoice::create(['client_id' => $client->id, 'invoice_date' => '2026-12-01', 'due_date' => '2026-12-05', 'sent_at' => now(),
+            'items' => [['name' => 'Growth package', 'qty' => 1, 'rate' => 15000, 'kind' => 'package']]]);
+        $send = function () use ($bill) {
+            $this->actingAs($this->admin)->postJson(route('admin.billing.whatsapp', $bill), ['file' => UploadedFile::fake()->create('invoice.pdf', 40, 'application/pdf')])->assertOk();
+
+            return $this->sent()->last()['template'];
+        };
+        config(['services.cashfree.app_id' => 'LIVE1']);
+        $this->assertSame('bill_document', $send()['name']); // still in review at Meta
+
+        $this->templates[] = ['name' => 'bill_with_payment', 'language' => 'en', 'category' => 'UTILITY', 'status' => 'APPROVED',
+            'components' => [['type' => 'HEADER', 'format' => 'DOCUMENT'], ['type' => 'BODY', 'text' => \App\Support\WhatsAppTemplates::ready()['bill_with_payment']['body']]]];
+        \Illuminate\Support\Facades\Cache::flush();
+        $bill->payments()->create(['date' => '2026-12-04', 'method' => 'UPI', 'amount' => 5000]);
+        $template = $send();
+        $this->assertSame('bill_with_payment', $template['name']);
+        $params = collect($template['components'][1]['parameters'])->pluck('text');
+        $this->assertSame(['Sunrise Yoga', $bill->number, 'Rs. 10,000', '05 Dec 2026', 'biz@upi'], $params->take(5)->all());
+        $this->get($params[5])->assertOk()->assertSee('FREE · no charge')->assertSee('biz@upi')->assertSee('Card / netbanking')->assertSee('Pay ₹10,000');
+
+        config(['services.cashfree.app_id' => 'TEST1']); // test keys: no link for clients
+        $this->assertSame('bill_document', $send()['name']);
+        config(['services.cashfree.app_id' => 'LIVE1']);
+        $bill->payments()->create(['date' => '2026-12-05', 'method' => 'UPI', 'amount' => 10000]); // paid: nothing to ask for
+        $this->assertSame('bill_document', $send()['name']);
+    }
+
     public function test_unpaid_bills_are_reminded_on_whatsapp_once_the_template_is_approved(): void
     {
         $this->travelTo('2026-12-08 10:00:00');
@@ -202,6 +233,14 @@ class WhatsAppSendTest extends TestCase
         $this->assertSame('document', $this->sent()[1]['type']);
         $this->assertSame('Payment receipt '.$payment->number.' · Rs. 5,000.00', $this->sent()[1]['document']['caption']);
         $this->assertSame(2, WhatsAppMessage::where('direction', 'out')->count());
+
+        // Inside 24 hours an unpaid bill says how to pay: our UPI (free), and the link once online payment is live
+        config(['business.bank.upi' => 'biz@upi']);
+        $this->postJson(route('admin.billing.whatsapp', $bill), ['file' => $pdf()])->assertOk();
+        $caption = $this->sent()[2]['document']['caption'];
+        $this->assertStringContainsString('To pay: Rs. 10,000, due on 05 Dec 2026', $caption);
+        $this->assertStringContainsString('*FREE:* pay by UPI to biz@upi', $caption);
+        $this->assertStringNotContainsString('netbanking', $caption);
 
         $client->update(['phone' => null]);
         $this->postJson(route('admin.billing.whatsapp', $bill), ['file' => $pdf()])->assertStatus(422)->assertJson(['message' => 'This client has no phone number (Clients > Edit).']);

@@ -143,6 +143,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Pay online (`App\Support\OnlinePay`): one company at a time, Cashfree when its keys are in the .env (CASHFREE_APP_ID / CASHFREE_SECRET_KEY; App ID TEST… = test mode),
   else Razorpay (RAZORPAY_KEY_ID / _SECRET / _WEBHOOK_SECRET; rzp_test_ = test mode). With test keys only the Admin's bill page has the link. A sent bill with money due
   has a signed `/pay/{invoice}` link (no login): on the Customer's Home + bill, the Admin's bill page, the WhatsApp PDF caption. Order = amount due;
+  Own UPI ID (`BANK_UPI_ID`, free) comes first on `/pay`: UPI ID + Copy + QR, then "Card / netbanking" (gateway, a charge may apply); paid to the own UPI = the Admin adds the receipt.
+  "Send on WhatsApp" on an unpaid bill uses `bill_with_payment` (PDF, UPI ID, pay link) once Meta approved it and live keys are on; else `bill_document`.
   Cashfree: order id `wf_{invoice id}_{random}`, its own page opens in the same tab; the return_url and the `/webhooks/cashfree` call (notify_url per order) both go
   through `Cashfree::record()`. Live needs the domain whitelisted in Cashfree (Developers > Whitelisting).
   Razorpay: Checkout's answer and the `payment.captured` webhook both go through `record()`, which asks Razorpay and saves one receipt (`gateway_ref`).

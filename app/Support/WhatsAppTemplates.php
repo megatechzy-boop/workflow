@@ -18,6 +18,8 @@ class WhatsAppTemplates
 
     public const BILL = 'bill_document';
 
+    public const BILL_PAY = 'bill_with_payment'; // invoice PDF + free UPI + the card / netbanking link
+
     public const PAYMENT = 'payment_reminder';
 
     // Sales team's templates (sent by hand from the WhatsApp chat)
@@ -65,6 +67,12 @@ class WhatsAppTemplates
             self::NO_REPLY => ['label' => 'No reply follow-up', 'category' => 'UTILITY', 'header' => null,
                 'body' => "Hi {{1}}, we are checking on your enquiry with {$biz} about {{2}}. Are you still interested? Reply YES and we will call you.",
                 'examples' => ['Asha', 'social media marketing']],
+            self::BILL_PAY => ['label' => 'Invoice PDF with ways to pay', 'category' => 'UTILITY', 'header' => 'DOCUMENT',
+                'body' => "Hi {{1}}, your invoice {{2}} from {$biz} for {{3}} is attached, due on {{4}}.\n\n"
+                    ."*FREE:* pay by UPI to {{5}} or scan the QR code in the PDF.\n\n"
+                    ."*Card / netbanking:* pay here {{6}} . A payment company charge may be added and is shown before you pay.\n\n"
+                    .'Reply here if you have any question.',
+                'examples' => ['Sunrise Yoga', 'A00324', 'Rs. 15,000', '15 Dec 2026', 'business@upi', url('/pay/324?signature=abc123')]],
         ] + ClientWhatsApp::readyTemplates();
     }
 
@@ -91,6 +99,9 @@ class WhatsAppTemplates
             ["Client's name", 'Sunrise Yoga', true], ['Invoice number', 'A00324'], ['Amount to pay', 'Rs. 15,000'], ['Due date', '15 Dec 2026']]],
         'bill_document' => ['Invoice / receipt (PDF)', 'Easier from the bill itself: Accounts > the bill > Send on WhatsApp.', [
             ["Client's name", 'Sunrise Yoga', true], ['Invoice or payment receipt', 'invoice'], ['Its number', 'A00324'], ['Amount', 'Rs. 15,000']]],
+        'bill_with_payment' => ['Invoice with ways to pay (PDF)', 'Easier from the bill itself: Accounts > the bill > Send on WhatsApp fills everything.', [
+            ["Client's name", 'Sunrise Yoga', true], ['Invoice number', 'A00324'], ['Amount to pay', 'Rs. 15,000'], ['Due date', '15 Dec 2026'],
+            ['Your UPI ID', 'business@upi'], ["The bill's payment link", 'https://workflow.megatechzy.com/pay/…']]],
         'content_approval' => ['Posts ready for approval', 'The client has to approve a calendar or posts in the app.', [
             ["Client's name", 'Asha', true], ['What is ready', 'the January content calendar'], ['Brand', 'Sunrise Yoga']]],
         'content_needed' => ['Ask for photos / details', 'You need something from the client to make the posts.', [

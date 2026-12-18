@@ -88,16 +88,36 @@ class WhatsAppSend
         $amount = 'Rs. '.number_format((float) $doc->amount, 2);
 
         if ($chat->windowEndsAt()) {
-            $pay = $doc instanceof Invoice ? OnlinePay::url($doc) : null;
-            WhatsApp::sendFile($chat, $pdf, ucfirst($kind).' '.$doc->number.' · '.$amount.($pay ? "\nPay online: ".$pay : ''), $by);
+            WhatsApp::sendFile($chat, $pdf, ucfirst($kind).' '.$doc->number.' · '.$amount.($doc instanceof Invoice ? self::waysToPay($doc) : ''), $by);
 
             return ucfirst($kind)." sent on WhatsApp to {$client->name}.";
+        }
+        // An unpaid bill: the message with the UPI ID and the payment link, once Meta has approved it (both must be there)
+        $upi = config('business.bank.upi');
+        if ($doc instanceof Invoice && $upi && ($link = OnlinePay::url($doc)) && ($template = WhatsAppTemplates::approved(WhatsAppTemplates::BILL_PAY))) {
+            WhatsApp::sendTemplate($chat, $template, [$client->name, $doc->number, 'Rs. '.number_format($doc->open()), $doc->due_date->format('d M Y'), $upi, $link], $pdf, $by);
+
+            return "Invoice sent on WhatsApp to {$client->name}, with the UPI ID and payment link.";
         }
         $template = WhatsAppTemplates::approved(WhatsAppTemplates::BILL)
             ?? throw new RuntimeException('The client has not written in the last 24 hours, and the invoice / receipt template is not approved yet (Settings > WhatsApp).');
         WhatsApp::sendTemplate($chat, $template, [$client->name, $kind, $doc->number, $amount], $pdf, $by);
 
         return ucfirst($kind)." sent on WhatsApp to {$client->name}.";
+    }
+
+    /** Under an unpaid bill's PDF: our own UPI (free) and the card / netbanking link, each only when it is set up */
+    private static function waysToPay(Invoice $bill): string
+    {
+        if (! $bill->sent_at || $bill->open() <= 0) {
+            return '';
+        }
+        $upi = config('business.bank.upi');
+        $link = OnlinePay::url($bill);
+
+        return "\nTo pay: Rs. ".number_format($bill->open()).', due on '.$bill->due_date->format('d M Y')
+            .($upi ? "\n\n*FREE:* pay by UPI to {$upi} or scan the QR code in the PDF." : '')
+            .($link ? "\n\n*".($upi ? 'Card / netbanking' : 'Pay online').":* {$link}\nA payment company charge may be added and is shown before you pay." : '');
     }
 
     /**
