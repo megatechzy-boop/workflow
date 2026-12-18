@@ -13,6 +13,9 @@
             @if (session('status'))
                 <div class="p-3 rounded bg-green-50 text-green-800 text-sm">{{ session('status') }}</div>
             @endif
+            @foreach (['bulk', 'ids', 'calendar_item_id'] as $key)
+                @error($key)<div class="p-3 rounded bg-red-50 text-red-700 text-sm">{{ $message }}</div>@enderror
+            @endforeach
 
             {{-- Folders: the brand's own files, and the files of its Published posts (videos / photos apart) --}}
             <nav class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="Folder">
@@ -58,9 +61,13 @@
                 <p class="text-sm">Showing files of one calendar row · <a href="{{ route('assets.index', ['client' => $client->id]) }}" class="text-brand-600 hover:underline">Show all</a></p>
             @endif
 
+            @php($me = auth()->user())
+            <x-select-files :files="$assets->getCollection()->mapWithKeys(fn ($a) => [$a->id => ['size' => $a->size, 'del' => $a->canDelete($me), 'pin' => ! $a->pinned && $a->canPin($me)]])"
+                :rows="$me->role !== \App\Enums\Role::Client && ! $me->role->isCreator() ? $linkRows : collect()">
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                 @forelse ($assets as $asset)
-                    <div class="bg-white shadow-sm rounded-lg overflow-hidden flex flex-col">
+                    <div class="relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col" :class="ids.includes('{{ $asset->id }}') && 'ring-2 ring-brand-600'">
+                        <x-select-tick :id="$asset->id" :name="$asset->original_name" />
                         <div class="aspect-square bg-gray-100 flex items-center justify-center">
                             @if ($asset->isImage())
                                 <img src="{{ route('assets.show', $asset) }}" alt="{{ $asset->original_name }}" loading="lazy" class="w-full h-full object-cover">
@@ -137,6 +144,7 @@
                     <p class="col-span-full text-center text-gray-500 py-8">No files yet.</p>
                 @endforelse
             </div>
+            </x-select-files>
 
             {{ $assets->links() }}
             @else
@@ -156,9 +164,11 @@
                     @endif
                 </div>
 
+                <x-select-files type="media" :files="$media->getCollection()->mapWithKeys(fn ($m) => [$m->id => ['size' => 0, 'del' => false, 'pin' => false]])">
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                     @forelse ($media as $m)
-                        <div class="bg-white shadow-sm rounded-lg overflow-hidden flex flex-col">
+                        <div :class="ids.includes('{{ $m->id }}') && 'ring-2 ring-brand-600'" class="relative bg-white shadow-sm rounded-lg overflow-hidden flex flex-col">
+                            <x-select-tick :id="$m->id" :name="$m->original_name" />
                             <div class="aspect-square bg-gray-100 flex items-center justify-center">
                                 @if ($m->kind === 'video')
                                     <x-video-tile :src="route('media.show', $m)" :name="$m->original_name" :save="route('media.thumb.store', $m)"
@@ -183,6 +193,7 @@
                         <p class="col-span-full text-center text-gray-500 py-8">No published {{ $folder }} yet.</p>
                     @endforelse
                 </div>
+                </x-select-files>
 
                 {{ $media->links() }}
             @endif

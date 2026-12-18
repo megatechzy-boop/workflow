@@ -163,6 +163,8 @@ Route::middleware('auth')->group(function () {
     // Brand library (customer/team photos-videos)
     Route::get('assets', [AssetController::class, 'index'])->name('assets.index');
     Route::post('assets', [AssetController::class, 'store'])->name('assets.store');
+    Route::get('assets/zip', [AssetController::class, 'zip'])->middleware('throttle:20,1')->name('assets.zip');
+    Route::post('assets/bulk', [AssetController::class, 'bulk'])->name('assets.bulk');
     Route::get('assets/{asset}', [AssetController::class, 'show'])->name('assets.show');
     Route::get('assets/{asset}/download', [AssetController::class, 'download'])->name('assets.download');
     Route::get('assets/{asset}/thumb', [\App\Http\Controllers\VideoThumbController::class, 'showAsset'])->name('assets.thumb');

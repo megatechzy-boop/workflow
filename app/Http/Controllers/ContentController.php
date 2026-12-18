@@ -474,7 +474,7 @@ class ContentController extends Controller
     }
 
     /** acme-2026-11-10-carousel */
-    private function baseName(Content $content): string
+    private static function baseName(Content $content): string
     {
         $item = $content->task->item;
 
@@ -482,14 +482,14 @@ class ContentController extends Controller
     }
 
     /** acme-2026-11-10-carousel-slide-2.jpg */
-    private function fileName(Content $content, ContentMedia $media): string
+    public static function fileName(Content $content, ContentMedia $media): string
     {
         $part = match ($media->kind) {
             'image' => $content->type() === PostType::Carousel ? 'slide-'.$media->sort_order : 'image',
             default => $media->kind, // video / cover
         };
 
-        return $this->baseName($content).'-'.$part.'.'.pathinfo($media->path, PATHINFO_EXTENSION);
+        return self::baseName($content).'-'.$part.'.'.pathinfo($media->path, PATHINFO_EXTENSION);
     }
 
     /** "Instagram Reel · Acme · 05 Nov" */

@@ -15,7 +15,9 @@ use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -168,16 +170,127 @@ class AssetController extends Controller
         return FileStore::respond($asset->disk, $asset->path, $asset->original_name);
     }
 
-    /** Pin = keep for good (logo, brand kit): stays on this server, never deleted. Unpin = the 60 days start again */
-    public function pin(Request $request, Asset $asset): RedirectResponse
+    /**
+     * Several ticked files as one ZIP (browsers block several downloads at once, phones keep only one); one file = that file.
+     * ids = brand files, or with type=media the files of Published posts. At most ZIP_MB together: cloud files are copied here first.
+     */
+    public function zip(Request $request): Response
     {
-        abort_unless($asset->canPin($request->user()), 403);
-        $pin = ! $asset->pinned;
+        $data = $request->validate(['type' => ['nullable', 'in:media'], 'ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
+        if (($data['type'] ?? null) === 'media') {
+            $files = ContentMedia::with('version.content.task.item.calendar.client')->findMany($data['ids']);
+            $files->each(fn ($m) => Gate::authorize('view', $m->version->content));
+            $names = $files->map(fn ($m) => ContentController::fileName($m->version->content, $m));
+            $brand = $files->first()?->version->content->task->item->calendar->client;
+        } else {
+            $files = Asset::with('client')->findMany($data['ids']);
+            $files->each(fn ($a) => abort_unless($a->canOpen($request->user()), 403));
+            $names = $files->map(fn ($a) => $a->original_name);
+            $brand = $files->first()?->client;
+        }
+        if ($files->isEmpty()) {
+            return back()->withErrors(['bulk' => 'These files are not here any more.']);
+        }
+        if ($files->count() === 1) {
+            return FileStore::respond($files[0]->disk, $files[0]->path, $names[0]);
+        }
+        // A post's file has no size in the database: ask the disk (a file that is gone counts 0 and is named below)
+        $bytes = $files->sum(fn ($f) => $f->size ?? rescue(fn () => FileStore::disk($f->disk)->size($f->path), 0, false));
+        if ($bytes > Asset::ZIP_MB * 1048576) {
+            return back()->withErrors(['bulk' => 'Together these files are more than '.Asset::ZIP_MB.' MB. Tick fewer files, or download the big videos one by one.']);
+        }
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        $used = [];
+        foreach ($files->values() as $i => $file) {
+            try {
+                $path = FileStore::localPath($file->disk, $file->path);
+            } catch (\Throwable $e) {
+                report($e);
+                $path = null;
+            }
+            if (! $path || ! is_file($path)) {
+                @unlink($zipPath);
+
+                return back()->withErrors(['bulk' => '"'.$names[$i].'" could not be opened, so nothing was downloaded. Untick it and try again.']);
+            }
+            // Two files with the same name: "photo.jpg", "photo (2).jpg"
+            $name = str_replace(['/', '\\'], ' ', $names[$i]);
+            $n = $used[mb_strtolower($name)] = ($used[mb_strtolower($name)] ?? 0) + 1;
+            if ($n > 1) {
+                $ext = pathinfo($name, PATHINFO_EXTENSION);
+                $name = pathinfo($name, PATHINFO_FILENAME)." ($n)".($ext !== '' ? '.'.$ext : '');
+            }
+            $zip->addFile($path, $name);
+            $zip->setCompressionName($name, \ZipArchive::CM_STORE); // photos / videos are compressed already
+        }
+        $zip->close();
+
+        return response()->download($zipPath, (Str::slug($brand->name) ?: 'files').'-'.$files->count().'-files.zip')->deleteFileAfterSend();
+    }
+
+    /** Ticked brand files together: delete, pin or put under a post. A file this person may not change is left out and counted. */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'action' => ['required', 'in:delete,pin,link'],
+            'ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer'],
+            'calendar_item_id' => ['required_if:action,link', 'nullable', 'integer', 'exists:calendar_items,id'],
+        ], ['ids.required' => 'Tick at least one file.', 'calendar_item_id.required_if' => 'Pick a post first.']);
+        $all = Asset::with('uploader')->findMany($data['ids']);
+        $files = $all->filter(fn (Asset $a) => match ($data['action']) {
+            'delete' => $a->canDelete($user),
+            'pin' => ! $a->pinned && $a->canPin($user),
+            'link' => $a->canLink($user),
+        })->values();
+        abort_if($files->isEmpty() && $data['action'] !== 'pin', 403);
+
+        if ($data['action'] === 'delete') {
+            $files->each->delete(); // one by one: each also removes its stored file
+            $done = 'deleted';
+        } elseif ($data['action'] === 'pin') {
+            $files->each(fn (Asset $a) => $this->setPin($a, true));
+            $done = 'pinned: kept for good';
+        } else {
+            $item = CalendarItem::with(['calendar.client', 'task.assignee'])->find($data['calendar_item_id']);
+            abort_if($files->contains(fn ($a) => $a->client_id !== $item->calendar->client_id), 422);
+            Asset::whereKey($files->modelKeys())->update(['calendar_item_id' => $item->id]);
+            $this->notifyLinked($user, $item, $files->count() === 1 ? '"'.$files[0]->original_name.'"' : $files->count().' files');
+            $done = 'added to the '.($item->post_date?->format('d M') ?? 'undated').' post';
+        }
+        $left = $all->count() - $files->count();
+
+        return back()->with('status', $files->count().' '.Str::plural('file', $files->count()).' '.$done.'.'.($left ? " $left left as ".($left === 1 ? 'it was.' : 'they were.') : ''));
+    }
+
+    private function setPin(Asset $asset, bool $pin): void
+    {
         $asset->forceFill([
             'pinned' => $pin,
             'delete_after' => $pin ? null : now()->addDays(Asset::KEEP_DAYS),
             'delete_notice_at' => null,
         ])->save();
+    }
+
+    /** The row's Designer / Editor hears about files put under their post */
+    private function notifyLinked(User $by, CalendarItem $item, string $what): void
+    {
+        if ($item->task?->assignee) {
+            Notify::send([$item->task->assignee], 'File added for a post',
+                $by->name.' added '.$what.' to the '.$item->post_date?->format('d M').' post of '.$item->calendar->client->name.'.',
+                route('tasks.show', $item->task));
+        }
+    }
+
+    /** Pin = keep for good (logo, brand kit): stays on this server, never deleted. Unpin = the 60 days start again */
+    public function pin(Request $request, Asset $asset): RedirectResponse
+    {
+        abort_unless($asset->canPin($request->user()), 403);
+        $pin = ! $asset->pinned;
+        $this->setPin($asset, $pin);
 
         return back()->with('status', $pin ? 'Pinned: this file is kept for good.' : 'Unpinned: this file will be deleted on '.$asset->delete_after->format('d M Y').'.');
     }
@@ -208,10 +321,8 @@ class AssetController extends Controller
         abort_if($item && $item->calendar->client_id !== $asset->client_id, 422);
 
         $asset->update(['calendar_item_id' => $item?->id]);
-        if ($item?->task?->assignee) {
-            Notify::send([$item->task->assignee], 'File added for a post',
-                $request->user()->name.' added "'.$asset->original_name.'" to the '.$item->post_date?->format('d M').' post of '.$item->calendar->client->name.'.',
-                route('tasks.show', $item->task));
+        if ($item) {
+            $this->notifyLinked($request->user(), $item, '"'.$asset->original_name.'"');
         }
 
         return back()->with('status', $item ? 'File added to the '.($item->post_date?->format('d M') ?? 'undated').' post.' : 'File taken off the post.');
@@ -220,7 +331,7 @@ class AssetController extends Controller
     /** The uploader or an Admin can delete */
     public function destroy(Request $request, Asset $asset): RedirectResponse
     {
-        abort_unless($asset->uploaded_by === $request->user()->id || $request->user()->isAdmin(), 403);
+        abort_unless($asset->canDelete($request->user()), 403);
 
         $asset->delete();
 

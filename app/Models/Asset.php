@@ -18,6 +18,9 @@ class Asset extends Model
 
     public const NOTICE_DAYS = 15;
 
+    /** Several files in one ZIP: at most this much together */
+    public const ZIP_MB = 300;
+
     protected $attributes = ['disk' => 'local', 'pinned' => false];
 
     protected function casts(): array
@@ -61,6 +64,12 @@ class Asset extends Model
     {
         return self::canAccessBrand($user, $this->client_id)
             && ($this->uploaded_by === $user->id || ($user->role !== Role::Client));
+    }
+
+    /** The uploader or an Admin */
+    public function canDelete(User $user): bool
+    {
+        return $this->uploaded_by === $user->id || $user->isAdmin();
     }
 
     /** "Diwali poster" + ".jpg" of the stored name: the extension never changes */
