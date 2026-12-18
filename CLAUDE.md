@@ -224,6 +224,13 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Personal contacts hidden: a number from the phone's contacts sync (`is_phone_contact`) shows in the inbox, search, badge and alerts only
   when it is in the CRM (lead, Meta lead or client phone, last 10 digits; `WhatsAppChat::visible`); unknown numbers always show. "New WhatsApp" to it makes it a business chat.
   Settings > WhatsApp: cards (number, spend, messages, templates), "Needs attention" (only when something is wrong), tabs Overview (spend) / Templates (status filter, search) / Setup (webhook, link a number).
+  Inbox (`whatsapp/inbox`, like WhatsApp Web): chat list (All / Unread / 24h open, Client or Lead tag, refreshes itself) | chat (Enter sends on a computer) | details
+  (client + unpaid bills for the Admin, or the lead's stage and follow-up). Phone: the list, then the chat full screen. `WhatsAppChat::people` finds the client / lead.
+  Tools in the chat (`WhatsAppToolsController`): Quick replies (Admin writes them in Settings > WhatsApp; button or "/", `{name}`), "Needs reply" (`waiting_since`: first
+  unanswered client message, longest first; a person's reply from the app, phone or Web clears it, the app's own messages do not; "No reply needed"), "Add as lead" (people with the CRM, not the
+  Ops Manager; channel WhatsApp, automatic or chosen person), note + follow-up on the lead, "Who handles this chat" (not for Sales Executives; only people who may see the chat; then only they get
+  its alerts; "Mine"), Send an unpaid bill (Admin; its signed link, outside 24 h `bill_ready`), Sales documents (file, or the 7-day link for videos / big files), photo full size, voice and video play
+  in the chat, search also in the messages (opens at the found one). "Write with AI" (draft only, Groq) is off until `WHATSAPP_AI_DRAFTS=true` (owner turns it on later).
   Templates are made in Settings > WhatsApp (sent to Meta for review, status + reject reason shown, Delete; "Add the app's ready templates").
   The app's own sends (`WhatsAppSend`, templates `WhatsAppTemplates::ready`, worded as Utility): welcome to a new website / hand-added lead
   (not a duplicate; after the response), "Send reminder" on a follow-up still ahead (lead page + Follow-ups), "Send on WhatsApp" on an

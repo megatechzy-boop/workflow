@@ -157,6 +157,31 @@ class WhatsAppTest extends TestCase
         $this->get(route('whatsapp.media', [$sent, 'download' => 1]))->assertOk();
     }
 
+    public function test_inbox_shows_who_it_is_and_refreshes_the_list(): void
+    {
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $client = \App\Models\Client::create(['name' => 'Sunrise Yoga', 'phone' => '+91 98222-33344']);
+        $bill = \App\Models\Invoice::create(['client_id' => $client->id, 'invoice_date' => now(), 'due_date' => now()->addDays(5), 'sent_at' => now(),
+            'items' => [['name' => 'Growth package', 'qty' => 1, 'rate' => 15000, 'kind' => 'package']]]);
+        $lead = \App\Models\Lead::create(['name' => 'Asha', 'phone' => '9833344455', 'channel' => 'manual', 'status' => 'interested']);
+        $chats = collect(['919822233344' => 'Yoga', '919833344455' => 'Asha P'])->map(fn ($name, $waId) => WhatsAppChat::create(
+            ['wa_id' => (string) $waId, 'name' => $name, 'last_message_at' => now(), 'last_inbound_at' => now()->subHour(), 'unread' => 2]))->values();
+
+        $this->actingAs($admin)->get(route('whatsapp.index'))->assertOk()->assertSee('Pick a chat')->assertSee('Client')->assertSee('Lead');
+        $this->get(route('whatsapp.show', $chats[0]))->assertOk()->assertSee('Sunrise Yoga')->assertSee('Unpaid bills')->assertSee('₹15,000')->assertSee($bill->number)->assertDontSee('Pick a chat');
+        $this->get(route('whatsapp.show', $chats[1]))->assertOk()->assertSee('Interested')->assertSee(route('crm.leads.show', $lead));
+        $this->actingAs($this->manager)->get(route('whatsapp.show', $chats[0]))->assertOk()->assertDontSee('Unpaid bills'); // money is the Admin's
+        $this->get(route('whatsapp.show', $chats[1]))->assertOk()->assertDontSee(route('crm.leads.show', $lead)); // no CRM for the Ops Manager
+
+        // the open page asks for the list only; the same list is not sent again
+        $chats[0]->update(['unread' => 3]);
+        $list = $this->getJson(route('whatsapp.index', ['list' => 1]))->assertOk()->assertJsonPath('counts.unread', 1)->assertJsonPath('counts.open', 2);
+        $this->assertStringContainsString('Asha P', $list['html']);
+        $this->getJson(route('whatsapp.index', ['list' => 1, 'sig' => $list['sig']]))->assertOk()->assertJsonMissingPath('html');
+        $unread = $this->getJson(route('whatsapp.index', ['list' => 1, 'show' => 'unread']));
+        $this->assertStringNotContainsString('Asha P', $unread['html']);
+    }
+
     public function test_template_blanks_have_plain_names(): void
     {
         $chat = WhatsAppChat::create(['wa_id' => '919890840101', 'name' => 'Riya', 'last_inbound_at' => now()->subHours(30)]);

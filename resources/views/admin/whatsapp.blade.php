@@ -17,7 +17,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-5"
-            x-data="{ tab: @js(! $ready ? 'setup' : ($errors->hasAny(['name', 'body', 'examples', 'category', 'header']) ? 'templates' : null)) || sessionStorage.getItem('waTab') || 'overview',
+            x-data="{ tab: @js(! $ready ? 'setup' : ($errors->hasAny(['name', 'body', 'examples', 'category', 'header']) ? 'templates' : ($errors->hasAny(['reply_title', 'reply_body']) ? 'replies' : null))) || sessionStorage.getItem('waTab') || 'overview',
                 go(t) { this.tab = t; sessionStorage.setItem('waTab', t); } }">
             @if (session('status'))
                 <div class="p-3 rounded bg-green-50 text-green-800 text-sm">{{ session('status') }}</div>
@@ -85,7 +85,7 @@
                 @endif
 
                 <div class="flex gap-1 p-1 rounded-xl bg-gray-100 w-fit text-sm" role="tablist" aria-label="WhatsApp settings">
-                    @foreach (['overview' => 'Overview', 'templates' => 'Templates', 'setup' => 'Setup'] as $key => $name)
+                    @foreach (['overview' => 'Overview', 'templates' => 'Templates', 'replies' => 'Quick replies', 'setup' => 'Setup'] as $key => $name)
                         <button type="button" role="tab" @click="go('{{ $key }}')" :aria-selected="tab === '{{ $key }}'" class="px-4 min-h-[40px] rounded-lg font-medium"
                             :class="tab === '{{ $key }}' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-900'">{{ $name }}</button>
                     @endforeach
@@ -230,6 +230,37 @@
                         </section>
                     @endif
                 </div>
+            @endif
+
+            @if ($ready)
+                <section x-show="tab === 'replies'" x-cloak class="card p-4 space-y-4 max-w-3xl">
+                    <div>
+                        <h3 class="font-semibold text-gray-900">Quick replies</h3>
+                        <p class="text-sm text-gray-600">Answers the team picks in a chat (Quick replies, or type / in the message). <code>{name}</code> becomes the client's first name. They work inside the 24-hour window.</p>
+                    </div>
+                    @foreach ($replies as $reply)
+                        <details class="border-b border-gray-100">
+                            <summary class="py-2 min-h-[44px] cursor-pointer text-sm"><span class="font-semibold text-gray-900">{{ $reply->title }}</span> <span class="text-gray-500">{{ Str::limit($reply->body, 80) }}</span></summary>
+                            <form method="POST" action="{{ route('admin.whatsapp.replies.update', $reply) }}" class="space-y-2 pb-2">
+                                @csrf @method('PUT')
+                                <input name="reply_title" required maxlength="60" value="{{ $reply->title }}" aria-label="Name" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]">
+                                <textarea name="reply_body" required maxlength="1000" rows="3" aria-label="Message" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm">{{ $reply->body }}</textarea>
+                                <button class="px-4 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold">Save</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.whatsapp.replies.destroy', $reply) }}" data-confirm="Delete &quot;{{ $reply->title }}&quot;?" class="pb-3">
+                                @csrf @method('DELETE')
+                                <button class="text-sm text-red-600 hover:underline min-h-[40px]">Delete</button>
+                            </form>
+                        </details>
+                    @endforeach
+                    <form method="POST" action="{{ route('admin.whatsapp.replies.store') }}" class="space-y-2">
+                        @csrf
+                        <h4 class="text-sm font-semibold text-gray-900">Add a quick reply</h4>
+                        <input name="reply_title" required maxlength="60" value="{{ old('reply_title') }}" placeholder="Name, e.g. Office hours" aria-label="Name" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]">
+                        <textarea name="reply_body" required maxlength="1000" rows="3" placeholder="Hi {name}, we are open Monday to Saturday…" aria-label="Message" class="block w-full border-gray-300 rounded-xl shadow-sm text-sm">{{ old('reply_body') }}</textarea>
+                        <button class="px-4 min-h-[44px] rounded-xl bg-brand-600 text-white text-sm font-semibold">Add</button>
+                    </form>
+                </section>
             @endif
 
             <div @if ($ready) x-show="tab === 'setup'" x-cloak @endif class="space-y-4">

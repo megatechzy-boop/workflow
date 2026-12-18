@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -12,11 +13,11 @@ class WhatsAppChat extends Model
 {
     protected $table = 'whatsapp_chats';
 
-    protected $fillable = ['wa_id', 'name', 'is_phone_contact', 'last_message_at', 'last_inbound_at', 'unread'];
+    protected $fillable = ['wa_id', 'name', 'is_phone_contact', 'last_message_at', 'last_inbound_at', 'unread', 'assigned_to', 'waiting_since'];
 
     protected function casts(): array
     {
-        return ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'is_phone_contact' => 'boolean'];
+        return ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'is_phone_contact' => 'boolean', 'waiting_since' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -58,6 +59,40 @@ class WhatsAppChat extends Model
     public function isVisibleTo(User $user): bool
     {
         return static::visibleTo($user)->whereKey($this->id)->exists();
+    }
+
+    /**
+     * Who the numbers are: chat id => client and / or lead with the same last 10 digits (a Sales Executive: only their own leads).
+     *
+     * @param  array<int, WhatsAppChat>  $chats
+     * @return array<int, array{client?: Client, lead?: Lead}>
+     */
+    public static function people(array $chats, User $user): array
+    {
+        $keys = collect($chats)->pluck('phone_key', 'id')->filter();
+        $sales = $user->isSalesExecutive();
+        $clients = $sales ? collect() : Client::whereNotNull('phone')->get(['id', 'name', 'phone'])->keyBy(fn ($c) => (string) MetaLead::phoneKey($c->phone));
+        $leads = Lead::whereIn('phone_key', $keys->values())->when($sales, fn ($q) => $q->visibleTo($user))->with('assignee:id,name')->get()->keyBy('phone_key');
+
+        return $keys->map(fn ($key) => array_filter(['client' => $clients[$key] ?? null, 'lead' => $leads[$key] ?? null]))->filter()->all();
+    }
+
+    /** The team member who handles this chat (null = everyone) */
+    public function handler(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /** People this chat can be given to: those whose inbox shows it (a Sales Executive only for their own lead) */
+    public function handlers(): \Illuminate\Support\Collection
+    {
+        return \App\Support\WhatsApp::team()->filter(fn (User $u) => ! $u->isSalesExecutive() || $this->isVisibleTo($u))->sortBy('name')->values();
+    }
+
+    /** "3 hours": how long the client waits for our reply; null = nothing to answer */
+    public function waitingFor(): ?string
+    {
+        return $this->waiting_since?->diffForHumans(syntax: \Carbon\CarbonInterface::DIFF_ABSOLUTE);
     }
 
     public function messages(): HasMany

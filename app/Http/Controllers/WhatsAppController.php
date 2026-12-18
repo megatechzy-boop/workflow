@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Permission;
+use App\Models\Invoice;
+use App\Models\SalesDocument;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppMessage;
+use App\Models\WhatsAppReply;
 use App\Support\WhatsApp;
 use App\Support\WhatsAppTemplates;
 use Illuminate\Http\JsonResponse;
@@ -22,45 +25,83 @@ class WhatsAppController extends Controller
 {
     private const FILE_RULES = ['file', 'max:16384', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx'];
 
-    public function index(Request $request): View
+    /** The inbox; with ?list=1 (the open page asks every 10 seconds) only the chat rows, and only when they changed */
+    public function index(Request $request): View|JsonResponse
     {
         $this->allow($request);
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:60'], 'show' => ['nullable', 'in:all,unread,open']]);
-        $q = trim($filters['q'] ?? '');
-        $digits = preg_replace('/\D+/', '', $q);
+        $inbox = $this->inbox($request);
+        if (! $request->boolean('list')) {
+            return view('whatsapp.inbox', $inbox + ['chat' => null, 'ready' => WhatsApp::ready(), 'templates' => $this->templates()]);
+        }
+        $html = view('whatsapp._list', $inbox + ['active' => $request->integer('active')])->render();
+        $sig = md5($html);
 
-        return view('whatsapp.index', [
-            'chats' => WhatsAppChat::visibleTo($request->user())->with('lastMessage.user:id,name')
-                ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', '%'.$q.'%')
-                    ->when(strlen($digits) >= 3, fn ($w) => $w->orWhere('wa_id', 'like', '%'.$digits.'%'))))
-                ->when(($filters['show'] ?? '') === 'unread', fn ($query) => $query->where('unread', '>', 0))
-                ->when(($filters['show'] ?? '') === 'open', fn ($query) => $query->where('last_inbound_at', '>', now()->subDay()))
-                ->orderByDesc('last_message_at')->paginate(40)->withQueryString(),
-            'filters' => $filters,
-            'ready' => WhatsApp::ready(),
-            'templates' => $this->templates(),
-        ]);
+        return response()->json(['sig' => $sig, 'counts' => $inbox['counts']] + ($sig === $request->query('sig') ? [] : ['html' => $html]));
     }
 
     public function show(Request $request, WhatsAppChat $chat): View
     {
-        $this->allow($request, $chat);
+        $user = $this->allow($request, $chat);
         $chat->update(['unread' => 0]);
+        $who = WhatsAppChat::people([$chat], $user)[$chat->id] ?? [];
+        $crm = $user->hasPermission(Permission::CrmAccess);
+        $name = \App\Support\WhatsAppSend::firstName((string) ($who['lead'] ?? null)?->name ?: (string) $chat->name);
 
-        return view('whatsapp.show', ['chat' => $chat, 'messages' => $this->recent($chat), 'templates' => $this->templates()]);
+        return view('whatsapp.inbox', $this->inbox($request) + ['chat' => $chat, 'messages' => $this->recent($chat, $request->integer('m')), 'templates' => $this->templates(),
+            'ready' => WhatsApp::ready(), 'who' => $who, 'crm' => $crm, 'found' => $request->integer('m'),
+            'replies' => WhatsAppReply::orderBy('title')->get()->map(fn ($r) => ['title' => $r->title, 'body' => str_replace('{name}', $name, $r->body)]),
+            'documents' => $crm ? SalesDocument::orderBy('folder')->orderBy('title')->get() : collect(),
+            'handlers' => $user->isSalesExecutive() ? null : $chat->handlers(),
+            'leadPeople' => $crm && ! $who && $user->isAdmin() ? \App\Support\LeadIntake::people() : collect(),
+            'notes' => $crm && ($who['lead'] ?? null) ? $who['lead']->activities()->with('user:id,name')->where('type', 'note')->limit(3)->get() : collect(),
+            'bills' => ($who['client'] ?? null) && $user->isAdmin()
+                ? Invoice::with('payments')->where('client_id', $who['client']->id)->whereNotNull('sent_at')->whereNull('paid_at')->whereNull('carried_to_id')->orderBy('due_date')->get()
+                : null]);
+    }
+
+    /** The chat list with its filters, who each number is, and the counts on the filters */
+    private function inbox(Request $request): array
+    {
+        $user = $request->user();
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:60'], 'show' => ['nullable', 'in:all,reply,unread,open,mine']]);
+        $q = trim($filters['q'] ?? '');
+        $digits = preg_replace('/\D+/', '', $q);
+        $show = $filters['show'] ?? null;
+        $only = fn ($query, ?string $show) => match ($show) {
+            'reply' => $query->whereNotNull('waiting_since'),
+            'mine' => $query->where('assigned_to', $user->id),
+            'unread' => $query->where('unread', '>', 0),
+            'open' => $query->where('last_inbound_at', '>', now()->subDay()),
+            default => $query,
+        };
+        $inText = mb_strlen($q) >= 3; // a word of the messages too
+        $chats = $only(WhatsAppChat::visibleTo($user), $show)->with(['lastMessage.user:id,name', 'handler:id,name'])
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', '%'.$q.'%')
+                ->when(strlen($digits) >= 3, fn ($w) => $w->orWhere('wa_id', 'like', '%'.$digits.'%'))
+                ->when($inText, fn ($w) => $w->orWhereIn('id', WhatsAppMessage::where('body', 'like', '%'.$q.'%')->select('whatsapp_chat_id')))))
+            ->when($show === 'reply', fn ($query) => $query->orderBy('waiting_since')) // longest waiting first
+            ->orderByDesc('last_message_at')->paginate(40)->withPath(route('whatsapp.index'))->appends(array_filter($filters));
+
+        // the newest message with the searched words, per chat
+        $hits = $inText ? WhatsAppMessage::whereIn('whatsapp_chat_id', $chats->pluck('id'))->where('body', 'like', '%'.$q.'%')
+            ->orderBy('sent_at')->get(['id', 'whatsapp_chat_id', 'body', 'sent_at'])->keyBy('whatsapp_chat_id') : collect();
+
+        return ['chats' => $chats, 'filters' => $filters, 'people' => WhatsAppChat::people($chats->items(), $user), 'hits' => $hits,
+            'counts' => collect(['reply', 'unread', 'open', 'mine'])->mapWithKeys(fn ($s) => [$s => $only(WhatsAppChat::visibleTo($user), $s)->count()])->all()];
     }
 
     /** The chat screen asks every few seconds; the list is sent again only when something changed */
     public function poll(Request $request, WhatsAppChat $chat): JsonResponse
     {
         $this->allow($request, $chat);
-        $messages = $this->recent($chat);
+        $messages = $this->recent($chat, $request->integer('m'));
+        $waiting = ['waiting' => $chat->waitingFor()];
         $sig = $messages->max('id').'-'.$messages->max('updated_at');
         if ($chat->unread) {
             $chat->update(['unread' => 0]);
         }
 
-        return response()->json($sig === $request->query('sig') ? ['sig' => $sig] : ['sig' => $sig,
+        return response()->json($sig === $request->query('sig') ? ['sig' => $sig] + $waiting : $waiting + ['sig' => $sig,
             'html' => view('whatsapp._messages', ['messages' => $messages])->render(),
             'window' => $chat->fresh()->windowEndsAt()?->toIso8601String()]);
     }
@@ -77,7 +118,7 @@ class WhatsAppController extends Controller
             return back()->withInput()->withErrors(['text' => $e->getMessage()]);
         }
 
-        return redirect()->route('whatsapp.show', $chat);
+        return $this->toChat($request, $chat);
     }
 
     /** Template to a chat whose 24-hour window is closed */
@@ -202,7 +243,7 @@ class WhatsAppController extends Controller
 
         return view('admin.whatsapp', ['ready' => WhatsApp::ready(), 'info' => $info, 'error' => $error, 'templates' => $templates, 'templatesError' => $templatesError,
             'spend' => $spend, 'spendError' => $spendError, 'perClient' => $perClient,
-            'readyTemplates' => WhatsAppTemplates::ready(),
+            'readyTemplates' => WhatsAppTemplates::ready(), 'replies' => WhatsAppReply::orderBy('title')->get(),
             'webhook' => route('whatsapp.webhook'), 'hasVerifyToken' => (bool) config('services.whatsapp.verify_token'),
             'appId' => config('services.meta.app_id'), 'signupConfig' => config('services.whatsapp.signup_config_id'),
             'chats' => WhatsAppChat::count(), 'lastIn' => WhatsAppMessage::where('direction', 'in')->max('sent_at')]);
@@ -298,7 +339,7 @@ class WhatsAppController extends Controller
         return back()->with('status', "Template {$name} deleted.");
     }
     /** The inbox permission; a chat of a personal phone contact (not in the CRM) is not there for anyone, another Sales Executive's lead's chat not for a Sales Executive */
-    private function allow(Request $request, ?WhatsAppChat $chat = null): \App\Models\User
+    protected function allow(Request $request, ?WhatsAppChat $chat = null): \App\Models\User
     {
         abort_unless($request->user()->hasPermission(Permission::WhatsAppChat), 403);
         abort_if($chat && ! $chat->isVisibleTo($request->user()), 404);
@@ -306,9 +347,19 @@ class WhatsAppController extends Controller
         return $request->user();
     }
 
-    private function recent(WhatsAppChat $chat)
+    /** Back to the open chat with the list's filter kept */
+    protected function toChat(Request $request, WhatsAppChat $chat): RedirectResponse
     {
-        return $chat->messages()->with('user:id,name')->latest('sent_at')->latest('id')->limit(150)->get()->reverse()->values()
+        return redirect()->route('whatsapp.show', ['chat' => $chat] + array_filter(array_filter($request->query->all(), 'is_string')));
+    }
+
+    /** The last 150 messages; opened from a search ($from = the found message), back to that one */
+    private function recent(WhatsAppChat $chat, int $from = 0)
+    {
+        $at = $from ? $chat->messages()->whereKey($from)->value('sent_at') : null;
+        $limit = $at ? min(1000, max(150, $chat->messages()->where('sent_at', '>=', $at)->count() + 20)) : 150;
+
+        return $chat->messages()->with('user:id,name')->latest('sent_at')->latest('id')->limit($limit)->get()->reverse()->values()
             ->each(fn ($m) => $m->setRelation('chat', $chat));
     }
 

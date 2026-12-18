@@ -40,15 +40,21 @@ class WhatsApp
     public static function sendFile(WhatsAppChat $chat, UploadedFile $file, ?string $caption, User $user): WhatsAppMessage
     {
         self::needsWindow($chat);
-        $type = str_starts_with((string) $file->getMimeType(), 'image/') ? 'image' : 'document';
-        $path = $file->store('whatsapp/out', 'local');
-        $mediaId = self::upload($path, $file->getMimeType());
-        $payload = ['id' => $mediaId] + ($caption ? ['caption' => $caption] : [])
-            + ($type === 'document' ? ['filename' => $file->getClientOriginalName()] : []);
+
+        return self::sendStored($chat, $file->store('whatsapp/out', 'local'), $file->getClientOriginalName(), $file->getMimeType(), $caption, $user);
+    }
+
+    /** A file that is already on the server (its own copy in whatsapp/out) */
+    public static function sendStored(WhatsAppChat $chat, string $path, string $name, ?string $mime, ?string $caption, User $user): WhatsAppMessage
+    {
+        self::needsWindow($chat);
+        $type = str_starts_with((string) $mime, 'image/') ? 'image' : 'document';
+        $mediaId = self::upload($path, $mime);
+        $payload = ['id' => $mediaId] + ($caption ? ['caption' => $caption] : []) + ($type === 'document' ? ['filename' => $name] : []);
         $id = self::send($chat->wa_id, ['type' => $type, $type => $payload]);
 
         return self::saveOut($chat, $user, $id, ['type' => $type, 'body' => $caption, 'media_id' => $mediaId,
-            'media_path' => $path, 'file_name' => $file->getClientOriginalName(), 'mime' => $file->getMimeType()]);
+            'media_path' => $path, 'file_name' => $name, 'mime' => $mime]);
     }
 
     /**
@@ -143,7 +149,8 @@ class WhatsApp
     {
         $message = $chat->messages()->create($data + ['wamid' => $wamid ?: null, 'direction' => 'out', 'source' => 'app',
             'user_id' => $user?->id, 'status' => 'sent', 'sent_at' => now()]);
-        $chat->update(['last_message_at' => now(), 'unread' => 0]);
+        // a person's message answers the client; the app's own (welcome, reminders) does not
+        $chat->update(['last_message_at' => now(), 'unread' => 0] + ($user ? ['waiting_since' => null] : []));
 
         return $message;
     }
@@ -260,7 +267,9 @@ class WhatsApp
             if (self::store($m, 'in', null, $chat->wa_id)) {
                 $chat->increment('unread');
                 if (! $hadUnread && $chat->isVisible()) { // one alert per waiting chat, not one per message; none for personal contacts
-                    Notify::send(self::team()->filter(fn (User $u) => ! $u->isSalesExecutive() || $chat->isVisibleTo($u)), 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
+                    $people = self::team()->filter(fn (User $u) => ! $u->isSalesExecutive() || $chat->isVisibleTo($u));
+                    $handler = $people->where('id', $chat->assigned_to); // given to someone: only they hear of it
+                    Notify::send($handler->isNotEmpty() ? $handler : $people, 'WhatsApp: '.$chat->title(), Str::limit(self::summary($m), 80), route('whatsapp.show', $chat));
                 }
             }
         }
@@ -332,6 +341,11 @@ class WhatsApp
             'last_message_at' => max($chat->last_message_at ?? $at, $at),
             // history is old: it must not open the free 24-hour window
             'last_inbound_at' => $direction === 'in' && ! $history ? max($chat->last_inbound_at ?? $at, $at) : $chat->last_inbound_at,
+            'waiting_since' => match (true) {
+                $direction === 'out' => $chat->waiting_since && $at->gte($chat->waiting_since) ? null : $chat->waiting_since, // answered from the phone / Web
+                $history || $type === 'reaction' => $chat->waiting_since,
+                default => $chat->waiting_since ?? $at,
+            },
         ])->save();
 
         return $message;

@@ -6,12 +6,15 @@ use App\Models\Invoice;
 use App\Models\Lead;
 use App\Models\LeadFollowUp;
 use App\Models\Payment;
+use App\Models\SalesDocument;
 use App\Models\User;
 use App\Models\WhatsAppChat;
 use App\Models\WhatsAppMessage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -106,6 +109,39 @@ class WhatsAppSend
         return ucfirst($kind)." sent on WhatsApp to {$client->name}.";
     }
 
+    /** An unpaid bill from the open chat, without its PDF: the bill's own link (PDF, UPI QR, pay online); window closed = the bill_ready template */
+    public static function billLink(WhatsAppChat $chat, Invoice $bill, User $by): WhatsAppMessage
+    {
+        throw_if(! $bill->sent_at || $bill->open() <= 0, RuntimeException::class, 'Only a sent, unpaid bill can be sent from here.');
+        $link = \Illuminate\Support\Facades\URL::signedRoute('bill.public', $bill);
+        if ($chat->windowEndsAt()) {
+            return WhatsApp::sendText($chat, "Invoice {$bill->number} · Rs. ".number_format($bill->open()).', due on '.$bill->due_date->format('d M Y')
+                ."\n\nSee it, pay by UPI (free) or download the PDF here:\n{$link}", $by);
+        }
+        $template = WhatsAppTemplates::approved(ClientWhatsApp::TEMPLATES['bill'])
+            ?? throw new RuntimeException('The client has not written in the last 24 hours, and the "New bill" template is not approved yet (Settings > WhatsApp).');
+
+        return WhatsApp::sendTemplate($chat, $template, [$bill->client->name, $bill->number, 'Rs. '.number_format($bill->open()), $bill->due_date->format('d M Y'), $link], null, $by);
+    }
+
+    /** A Sales > Documents file: the file itself when WhatsApp takes it, else (video, too big) its 7-day link */
+    public static function document(WhatsAppChat $chat, SalesDocument $document, User $by): WhatsAppMessage
+    {
+        $photo = in_array($document->mime, ['image/jpeg', 'image/png'], true);
+        $file = $photo || $document->mime === 'application/pdf' || str_starts_with($document->mime, 'application/vnd.openxmlformats')
+            || in_array($document->mime, ['application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint'], true);
+        if (! $file || $document->size > ($photo ? 5 : 16) * 1048576) {
+            return WhatsApp::sendText($chat, $document->shareText(), $by);
+        }
+        throw_unless($chat->windowEndsAt(), RuntimeException::class, 'The 24-hour window is closed: send a template first.');
+        $disk = Storage::disk('local');
+        throw_unless($disk->exists($document->path), RuntimeException::class, 'The file is missing on the server.');
+        $path = 'whatsapp/out/'.Str::random(40).'.'.$document->extension();
+        $disk->copy($document->path, $path); // its own copy: the chat keeps it when the Admin deletes the document
+
+        return WhatsApp::sendStored($chat, $path, $document->fileName(), $document->mime, $photo ? null : $document->title, $by);
+    }
+
     /** Under an unpaid bill's PDF: our own UPI (free) and the card / netbanking link, each only when it is set up */
     private static function waysToPay(Invoice $bill): string
     {
@@ -158,7 +194,7 @@ class WhatsAppSend
         return "WhatsApp: $sent sent".($failed ? ', not sent: '.implode(', ', $failed) : '').'.';
     }
 
-    private static function firstName(string $name): string
+    public static function firstName(string $name): string
     {
         return trim(strtok(trim($name), ' ') ?: $name) ?: 'there';
     }

@@ -63,6 +63,7 @@ return [
         'waba_id' => env('WHATSAPP_WABA_ID'),
         'phone_id' => env('WHATSAPP_PHONE_ID'),
         'verify_token' => env('WHATSAPP_VERIFY_TOKEN'), // any long random text, also typed in the Meta webhook settings
+        'ai_drafts' => (bool) env('WHATSAPP_AI_DRAFTS', false), // "Write with AI" in the inbox (needs GROQ_API_KEY; sends the chat's last messages to Groq)
         'signup_config_id' => env('WHATSAPP_SIGNUP_CONFIG_ID'), // Login for Business configuration "WhatsApp Embedded Signup" (links the WhatsApp Business app number)
     ],
 

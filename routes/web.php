@@ -151,6 +151,12 @@ Route::middleware('auth')->group(function () {
     Route::get('whatsapp/{chat}/poll', [WhatsAppController::class, 'poll'])->name('whatsapp.poll');
     Route::post('whatsapp/{chat}/send', [WhatsAppController::class, 'send'])->name('whatsapp.send');
     Route::post('whatsapp/{chat}/template', [WhatsAppController::class, 'template'])->name('whatsapp.template');
+    Route::post('whatsapp/{chat}/done', [\App\Http\Controllers\WhatsAppToolsController::class, 'done'])->name('whatsapp.done');
+    Route::post('whatsapp/{chat}/assign', [\App\Http\Controllers\WhatsAppToolsController::class, 'assign'])->name('whatsapp.assign');
+    Route::post('whatsapp/{chat}/lead', [\App\Http\Controllers\WhatsAppToolsController::class, 'addLead'])->name('whatsapp.add-lead');
+    Route::post('whatsapp/{chat}/bill/{invoice}', [\App\Http\Controllers\WhatsAppToolsController::class, 'bill'])->name('whatsapp.bill');
+    Route::post('whatsapp/{chat}/document', [\App\Http\Controllers\WhatsAppToolsController::class, 'document'])->name('whatsapp.document');
+    Route::post('whatsapp/{chat}/ai', [\App\Http\Controllers\WhatsAppToolsController::class, 'ai'])->middleware('throttle:10,1')->name('whatsapp.ai');
     Route::get('schedule', [ScheduleController::class, 'index'])->name('schedule');
     Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     Route::get('reports/posting', [ReportController::class, 'posting'])->name('reports.posting');
@@ -277,6 +283,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('whatsapp/templates/ready', [WhatsAppController::class, 'readyTemplates'])->name('whatsapp.templates.ready');
     Route::post('whatsapp/templates', [WhatsAppController::class, 'storeTemplate'])->name('whatsapp.templates.store');
     Route::delete('whatsapp/templates', [WhatsAppController::class, 'destroyTemplate'])->name('whatsapp.templates.destroy');
+    Route::post('whatsapp/replies', [\App\Http\Controllers\WhatsAppToolsController::class, 'storeReply'])->name('whatsapp.replies.store');
+    Route::put('whatsapp/replies/{reply}', [\App\Http\Controllers\WhatsAppToolsController::class, 'updateReply'])->name('whatsapp.replies.update');
+    Route::delete('whatsapp/replies/{reply}', [\App\Http\Controllers\WhatsAppToolsController::class, 'destroyReply'])->name('whatsapp.replies.destroy');
     Route::get('google', [GoogleController::class, 'index'])->name('google.index');
     Route::get('google/connect', [GoogleController::class, 'connect'])->name('google.connect');
     Route::post('google/refresh', [GoogleController::class, 'refresh'])->name('google.refresh');
