@@ -91,9 +91,9 @@ class DashboardController extends Controller
         $video = CalendarItem::with(['calendar', 'assets'])->where('client_status', 'later')->whereDoesntHave('task')
             ->whereHas('calendar', fn ($q) => $mine($q)->where('status', CalendarStatus::ClientApproved))
             ->orderBy('post_date')->limit(20)->get();
-        // Approved Reels from today on whose editor has not started and that have no video yet: the Customer can send theirs
+        // Approved Reels whose editor has not started and that have no video yet (late ones too): the Customer can send theirs
         $noVideo = CalendarItem::with(['calendar', 'assets'])->where('client_status', 'approved')->where('post_types', 'like', '%reel%')
-            ->whereDate('post_date', '>=', today())->whereDoesntHave('assets')
+            ->whereDoesntHave('assets')
             ->whereHas('task', fn ($q) => $q->where('status', 'pending')->whereDoesntHave('contents'))
             ->whereHas('calendar', fn ($q) => $mine($q)->where('status', CalendarStatus::ClientApproved))
             ->orderBy('post_date')->limit(20)->get();
