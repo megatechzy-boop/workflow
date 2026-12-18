@@ -147,7 +147,7 @@ class ClientWhatsAppTest extends TestCase
         $this->assertSame([['post_published', ['Sunrise Yoga', 'reel', '12 Dec', 'https://www.instagram.com/p/ABC/']]], $this->sent());
     }
 
-    public function test_daily_approval_and_video_reminders_and_the_report_on_the_5th(): void
+    public function test_approval_and_video_reminders_every_3_days_and_the_report_on_the_5th(): void
     {
         ClientMessage::query()->update(['status' => 'sent']);
         User::factory()->create(['role' => Role::Client, 'client_id' => $this->client->id]);
@@ -166,9 +166,15 @@ class ClientWhatsAppTest extends TestCase
         ], $this->sent());
         $this->assertSame(0, $this->runOnce()); // once a day
 
-        $this->travelTo('2026-12-17 10:00:00'); // video only every 3 days
+        // Each one only every 3 days
+        foreach (['2026-12-17', '2026-12-18'] as $day) {
+            $this->travelTo("$day 10:01:00");
+            $this->runOnce();
+            $this->assertSame(0, ClientMessage::whereDate('created_at', $day)->count());
+        }
+        $this->travelTo('2026-12-19 10:01:00');
         $this->runOnce();
-        $this->assertSame(['approval'], ClientMessage::whereDate('created_at', '2026-12-17')->pluck('kind')->all());
+        $this->assertSame(['approval', 'video'], ClientMessage::whereDate('created_at', '2026-12-19')->pluck('kind')->all());
 
         $this->travelTo('2027-01-05 10:00:00');
         Content::query()->update(['status' => ContentStatus::Approved]);

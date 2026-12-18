@@ -22,7 +22,7 @@ use Throwable;
 /**
  * WhatsApp messages the app sends to a client's phone by itself (Clients > Edit > phone), one template each:
  * new bill, payment received, post published (+ link), files to be deleted, onboarding form, monthly report (5th),
- * posts / calendar waiting for approval (daily) and Reel videos not sent yet (every 3 days).
+ * posts / calendar waiting for approval and Reel videos not sent yet (each at most every 3 days).
  * Events only add a row (never slow or break a page); whatsapp:clients sends them, never 22:00–09:00.
  * A template not approved yet = the message is skipped, not kept for later. Internal brands get nothing.
  */
@@ -39,12 +39,13 @@ class ClientWhatsApp
         'video' => 'video_needed',
     ];
 
-    /** Daily reminders (approval, video) and the report go out from this hour */
+    /** Reminders (approval, video) and the report go out from this hour */
     public const DAILY_AT = 10;
 
     public const REPORT_DAY = 5;
 
-    public const VIDEO_EVERY_DAYS = 3;
+    /** Approval and video reminders: each at most once in this many days per client */
+    public const REMIND_EVERY_DAYS = 3;
 
     /** A message not sent by then (WhatsApp down, quiet hours) is dropped: old news */
     public const KEEP_HOURS = 48;
@@ -157,11 +158,10 @@ class ClientWhatsApp
         if (! today()->isSunday()) {
             Calendar::where('status', CalendarStatus::ApproverApproved)->pluck('client_id')
                 ->merge(Content::where('status', ContentStatus::ClientReview)->with('task.item.calendar')->get()->map(fn ($c) => $c->task?->item?->calendar?->client_id))
-                ->filter()->unique()
+                ->filter()->unique()->diff(self::remindedLately('approval'))
                 ->each(fn ($id) => self::add(Client::find($id), 'approval', "approval-$id-$today"));
 
-            $recent = ClientMessage::where('kind', 'video')->where('created_at', '>', today()->subDays(self::VIDEO_EVERY_DAYS - 1))->pluck('client_id');
-            self::videoRows()->pluck('calendar.client_id')->unique()->diff($recent)
+            self::videoRows()->pluck('calendar.client_id')->unique()->diff(self::remindedLately('video'))
                 ->each(fn ($id) => self::add(Client::find($id), 'video', "video-$id-$today"));
         }
         if (today()->day === self::REPORT_DAY) {
@@ -170,6 +170,13 @@ class ClientWhatsApp
                 ->whereIn('id', User::where('role', Role::Client)->where('is_active', true)->whereNotNull('client_id')->pluck('client_id'))
                 ->get()->each(fn (Client $c) => self::add($c, 'report', "report-{$c->id}-$month", ['month' => $month]));
         }
+    }
+
+    /** Clients who got this reminder in the last days (one that was skipped or failed does not count) */
+    private static function remindedLately(string $kind)
+    {
+        return ClientMessage::where('kind', $kind)->whereIn('status', ['waiting', 'sent'])
+            ->where('created_at', '>=', today()->subDays(self::REMIND_EVERY_DAYS - 1))->pluck('client_id');
     }
 
     /** "Video later" Reels of approved calendars that have no task yet (the client has not sent the video) */
