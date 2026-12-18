@@ -78,7 +78,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Cloudflare Turnstile there when `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` are set (Cloudflare down = the enquiry still goes in).
   `crm:delete-old` at 03:30 deletes a lead 2 years after the last enquiry of its number (with its repeats, history, follow-ups),
   never one made client or Won.
-- Customer's Home "Your to-do" (`DashboardController::customerTodo`, `dashboard/_customer-todo`): posts to review (Review), calendars to check,
+- Customer's Home "Your to-do" (`DashboardController::customerTodo`, `dashboard/_customer-todo`; left column, package then bills on the right): posts to review (Review), calendars to check,
   "Video later" Reels (Upload reel: the video straight into that row, then Approve = its task); also approved Reels (late ones too) with no video
   whose editor has not started (Upload reel only, for the editor). Only these three (owner's rule).
   Team (not Designers / Editors, not the Customer) puts any Brand file under a post with the "Post" picker on Assets (`assets.link`; the row's

@@ -19,13 +19,44 @@
                 @include('attendance._card', ['attendance' => $attendance])
             @endif
 
-            {{-- Customer: to-do and bills on the left, the package on the right (one column on the phone) --}}
+            {{-- Customer: to-do on the left, the package and bills under it on the right (one column on the phone) --}}
             @if ($customerTodo || $myBills->isNotEmpty() || $myPackage)
                 <div class="grid gap-6 lg:grid-cols-2 items-start">
                     <div class="space-y-6 min-w-0">
                         @if ($customerTodo)
                             @include('dashboard._customer-todo', $customerTodo)
                         @endif
+                    </div>
+                    <div class="space-y-6 min-w-0">
+                    @if ($myPackage)
+                        @php($package = $myPackage['package'])
+                        <div class="card p-5">
+                            <div class="text-sm text-gray-500">Your package</div>
+                            <div class="flex items-baseline justify-between gap-3">
+                                <div class="text-xl font-bold text-gray-900">{{ $package->name }}</div>
+                                <div class="font-semibold">{{ $package->priceLabel() }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
+                            </div>
+                            @if ($myPackage['since'])
+                                <div class="text-xs text-gray-500">Active since {{ $myPackage['since']->format('d M Y') }}</div>
+                            @endif
+                            <div class="mt-4 text-sm font-semibold text-gray-900">Published this month</div>
+                            <div class="mt-2 grid grid-cols-3 gap-2">
+                                @foreach (App\Enums\PostType::cases() as $type)
+                                    <div class="rounded-xl bg-gray-50 px-3 py-2 text-center">
+                                        <div class="text-xs text-gray-500">{{ $type === App\Enums\PostType::Post ? 'Static' : $type->label() }}</div>
+                                        <div class="font-bold">{{ $myPackage['published'][$type->value] ?? 0 }}/{{ $package->quota($type) }}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="mt-4 text-sm font-semibold text-gray-900">Included</div>
+                            <ul class="mt-2 space-y-1 text-sm text-gray-700">
+                                <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $package->platformLabel() }}</li>
+                                @foreach ($package->services as $service)
+                                    <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $service }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     @if ($myBills->isNotEmpty())
                         @php($pending = $myBills->sum(fn ($b) => $b->open()))
                         <div class="card p-5">
@@ -60,37 +91,6 @@
                                     </div>
                                 @endforeach
                             </div>
-                        </div>
-                    @endif
-                    </div>
-                    <div class="space-y-6 min-w-0">
-                    @if ($myPackage)
-                        @php($package = $myPackage['package'])
-                        <div class="card p-5">
-                            <div class="text-sm text-gray-500">Your package</div>
-                            <div class="flex items-baseline justify-between gap-3">
-                                <div class="text-xl font-bold text-gray-900">{{ $package->name }}</div>
-                                <div class="font-semibold">{{ $package->priceLabel() }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
-                            </div>
-                            @if ($myPackage['since'])
-                                <div class="text-xs text-gray-500">Active since {{ $myPackage['since']->format('d M Y') }}</div>
-                            @endif
-                            <div class="mt-4 text-sm font-semibold text-gray-900">Published this month</div>
-                            <div class="mt-2 grid grid-cols-3 gap-2">
-                                @foreach (App\Enums\PostType::cases() as $type)
-                                    <div class="rounded-xl bg-gray-50 px-3 py-2 text-center">
-                                        <div class="text-xs text-gray-500">{{ $type === App\Enums\PostType::Post ? 'Static' : $type->label() }}</div>
-                                        <div class="font-bold">{{ $myPackage['published'][$type->value] ?? 0 }}/{{ $package->quota($type) }}</div>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <div class="mt-4 text-sm font-semibold text-gray-900">Included</div>
-                            <ul class="mt-2 space-y-1 text-sm text-gray-700">
-                                <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $package->platformLabel() }}</li>
-                                @foreach ($package->services as $service)
-                                    <li class="flex gap-2"><x-icon name="tick" class="w-4 h-4 mt-0.5 text-brand-600 shrink-0" />{{ $service }}</li>
-                                @endforeach
-                            </ul>
                         </div>
                     @endif
                     </div>
