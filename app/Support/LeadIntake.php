@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Permission;
 use App\Enums\Role;
+use App\Models\AuditOrder;
 use App\Models\Lead;
 use App\Models\LeadFollowUp;
 use App\Models\User;
@@ -128,7 +129,13 @@ class LeadIntake
 
         $deleted = 0;
         foreach ($ids->chunk(200) as $chunk) {
-            $deleted += DB::transaction(fn () => Lead::whereIn('duplicate_of_id', $chunk)->delete() + Lead::whereIn('id', $chunk)->delete());
+            $deleted += DB::transaction(function () use ($chunk) {
+                // a paid ₹499 audit stays as a payment record, without the person's details
+                AuditOrder::whereIn('lead_id', $chunk)->whereNull('paid_at')->delete();
+                AuditOrder::whereIn('lead_id', $chunk)->update(['name' => 'Deleted', 'phone' => '', 'instagram' => '']);
+
+                return Lead::whereIn('duplicate_of_id', $chunk)->delete() + Lead::whereIn('id', $chunk)->delete();
+            });
         }
 
         return $deleted;

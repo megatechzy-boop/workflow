@@ -105,6 +105,12 @@ class Lead extends Model
         return $this->hasMany(LeadFollowUp::class)->orderBy('due_at');
     }
 
+    /** ₹499 Instagram audits of this number, newest first */
+    public function audits(): HasMany
+    {
+        return $this->hasMany(AuditOrder::class)->latest('id');
+    }
+
     /** Leads a user may open: Admin all; anyone else the leads assigned to them (or added by them and not assigned yet) */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {

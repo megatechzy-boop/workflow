@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditOrder;
 use App\Models\Lead;
 use App\Models\LeadFollowUp;
 use App\Models\User;
@@ -26,11 +27,12 @@ class CrmLeadController extends Controller
                 ->orWhere('phone', 'like', "%{$s}%")->orWhere('email', 'like', "%{$s}%")->orWhere('city', 'like', "%{$s}%")))
             ->when($user->isAdmin() && $request->assignee, fn ($q) => $request->assignee === 'none'
                 ? $q->whereNull('assigned_to') : $q->where('assigned_to', (int) $request->assignee))
+            ->when(isset(AuditOrder::FILTERS[(string) $request->query('audit')]), fn ($q) => $q->whereHas('audits', fn ($a) => $a->state($request->query('audit'))))
             ->when($request->due, fn ($q) => $q->whereIn('status', Lead::OPEN)->where('next_follow_up_at', '<=', now()->endOfDay()));
 
         $counts = (clone $base)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
         $stage = $request->input('stage', 'open');
-        $leads = (clone $base)->with('assignee')
+        $leads = (clone $base)->with('assignee', 'audits')
             ->when($stage === 'open', fn ($q) => $q->whereIn('status', Lead::OPEN))
             ->when(isset(Lead::STATUSES[$stage]), fn ($q) => $q->where('status', $stage))
             ->orderByRaw('next_follow_up_at is null')->orderBy('next_follow_up_at')->latest('id')
@@ -41,6 +43,9 @@ class CrmLeadController extends Controller
             'openCount' => $counts->only(Lead::OPEN)->sum(),
             'dueCount' => Lead::primary()->visibleTo($user)->whereIn('status', Lead::OPEN)->where('next_follow_up_at', '<=', now()->endOfDay())->count(),
             'people' => $user->isAdmin() ? LeadIntake::people() : collect(),
+            // ₹499 audits: forms and payments per ad (refunded ones are left out)
+            'auditAds' => AuditOrder::whereHas('lead', fn ($q) => $q->visibleTo($user))->whereNull('refunded_at')
+                ->selectRaw('ad, count(*) as forms, count(paid_at) as paid')->groupBy('ad')->orderByDesc('paid')->orderByDesc('forms')->get(),
         ]);
     }
 
@@ -109,7 +114,7 @@ class CrmLeadController extends Controller
             return redirect()->route('crm.leads.show', $lead->duplicate_of_id);
         }
         $this->authorizeLead($request, $lead);
-        $lead->load(['assignee', 'client', 'activities.user', 'followUps.assignee', 'duplicates' => fn ($q) => $q->latest('id')]);
+        $lead->load(['assignee', 'client', 'activities.user', 'followUps.assignee', 'audits', 'duplicates' => fn ($q) => $q->latest('id')]);
 
         return view('crm.leads.show', [
             'lead' => $lead,

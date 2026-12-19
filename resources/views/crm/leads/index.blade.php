@@ -41,12 +41,32 @@
                         @endforeach
                     </select>
                 @endif
+                @if ($auditAds->isNotEmpty())
+                    <select name="audit" onchange="this.form.submit()" class="border-gray-300 rounded-xl shadow-sm text-sm min-h-[44px]" aria-label="₹499 audit">
+                        <option value="">₹499 audit: any lead</option>
+                        @foreach (App\Models\AuditOrder::FILTERS as $value => $label)<option value="{{ $value }}" @selected(request('audit') === $value)>{{ $label }}</option>@endforeach
+                    </select>
+                @endif
                 <label class="px-3 min-h-[44px] border border-gray-300 rounded-xl text-sm inline-flex items-center gap-2 bg-white">
                     <input type="checkbox" name="due" value="1" @checked(request('due')) onchange="this.form.submit()" class="rounded text-brand-600">
                     Follow-up due ({{ $dueCount }})
                 </label>
                 <button class="px-3 min-h-[44px] border rounded-xl text-sm inline-flex items-center gap-1"><x-icon name="search" class="w-4 h-4" /> Search</button>
             </form>
+
+            @if (request('audit') && $auditAds->isNotEmpty())
+                <div class="card p-4 text-sm">
+                    <div class="font-semibold text-gray-900 mb-2">₹499 audit: which ad brings buyers</div>
+                    <table class="w-full">
+                        <thead><tr class="text-xs text-gray-500 text-left"><th class="font-medium py-1">Ad</th><th class="font-medium text-right">Forms</th><th class="font-medium text-right">Paid</th></tr></thead>
+                        <tbody>
+                            @foreach ($auditAds as $row)
+                                <tr class="border-t"><td class="py-1.5">{{ App\Models\AuditOrder::adName($row->ad) }}</td><td class="text-right">{{ $row->forms }}</td><td class="text-right font-semibold">{{ $row->paid }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
 
             <div class="card divide-y">
                 @forelse ($leads as $lead)
@@ -56,6 +76,7 @@
                             <div class="font-semibold text-gray-900 flex flex-wrap items-center gap-2">
                                 {{ $lead->name }}@if ($lead->business)<span class="font-normal text-gray-500">· {{ $lead->business }}</span>@endif
                                 <span class="text-xs font-medium px-2 py-0.5 rounded-full {{ App\Models\Lead::STAGE_BADGES[$lead->status] }}">{{ App\Models\Lead::STATUSES[$lead->status] }}</span>
+                                @if ($audit = $lead->audits->first())<span class="text-xs font-medium px-2 py-0.5 rounded-full {{ $audit->badge()[1] }}">{{ $audit->badge()[0] }}</span>@endif
                             </div>
                             <div class="text-xs text-gray-500 mt-0.5">
                                 {{ App\Models\Lead::CHANNELS[$lead->channel] ?? $lead->channel }}@if ($lead->city) · {{ $lead->city }}@endif

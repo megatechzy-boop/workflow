@@ -58,22 +58,27 @@ class Cashfree
         $due = $invoice->load('payments', 'client')->open();
         throw_unless($invoice->sent_at && $due > 0, RuntimeException::class, 'Nothing is due on this bill.');
         $id = "wf_{$invoice->id}_".Str::lower(Str::random(12));
-        $webhook = url('/webhooks/cashfree');
         $client = $invoice->client;
+
+        return self::create($id, $due, [
+            'customer_id' => "client_{$client->id}",
+            // Cashfree needs a phone number: a client without one goes with the company's
+            'customer_phone' => self::phone($client->phone) ?? self::phone(config('business.phone')),
+            'customer_name' => $client->name,
+            'customer_email' => $client->contact_email,
+        ], URL::signedRoute('pay.show', ['invoice' => $invoice, 'order_id' => $id]), "Bill {$invoice->number}");
+    }
+
+    /** @return array{session: string, mode: string} a checkout for any order of this app (bills, the ₹499 audit) */
+    public static function create(string $id, int $amount, array $customer, string $returnUrl, string $note): array
+    {
+        $webhook = url('/webhooks/cashfree');
+        $customer['customer_name'] = Str::limit((string) $customer['customer_name'], 90, '');
         $response = self::api()->post(self::url('/orders'), [
-            'order_id' => $id, 'order_amount' => $due, 'order_currency' => 'INR',
-            'customer_details' => array_filter([
-                'customer_id' => "client_{$client->id}",
-                // Cashfree needs a phone number: a client without one goes with the company's
-                'customer_phone' => self::phone($client->phone) ?? self::phone(config('business.phone')),
-                'customer_name' => Str::limit($client->name, 90, ''),
-                'customer_email' => $client->contact_email,
-            ]),
-            'order_meta' => array_filter([
-                'return_url' => URL::signedRoute('pay.show', ['invoice' => $invoice, 'order_id' => $id]),
-                'notify_url' => str_starts_with($webhook, 'https://') ? $webhook : null,
-            ]),
-            'order_note' => "Bill {$invoice->number}",
+            'order_id' => $id, 'order_amount' => $amount, 'order_currency' => 'INR',
+            'customer_details' => array_filter($customer),
+            'order_meta' => array_filter(['return_url' => $returnUrl, 'notify_url' => str_starts_with($webhook, 'https://') ? $webhook : null]),
+            'order_note' => $note,
         ]);
         self::fail($response);
 
@@ -95,9 +100,14 @@ class Cashfree
     public static function record(string $orderId): ?Payment
     {
         $invoice = preg_match('/^wf_(\d+)_[a-z0-9]{12}$/', $orderId, $m) ? Invoice::find((int) $m[1]) : null;
-        if (! $invoice) {
-            return null;
-        }
+        $paid = $invoice ? self::paid($orderId) : null;
+
+        return $paid ? OnlinePay::save($invoice, $paid['ref'], $paid['amount'], $paid['method'], 'Cashfree'.(self::testMode() ? ' (test)' : '')) : null;
+    }
+
+    /** @return array{amount: int, ref: string, method: string}|null what Cashfree says about a paid order; null = not paid (yet) */
+    public static function paid(string $orderId): ?array
+    {
         $order = self::api()->get(self::url('/orders/'.$orderId));
         self::fail($order);
         if ($order->json('order_status') !== 'PAID') {
@@ -111,8 +121,8 @@ class Cashfree
         }
         $group = (string) ($paid['payment_group'] ?? '');
 
-        return OnlinePay::save($invoice, 'cf_'.$paid['cf_payment_id'], (int) round((float) $order->json('order_amount')),
-            'Cashfree · '.(self::METHODS[$group] ?? Str::headline($group)), 'Cashfree'.(self::testMode() ? ' (test)' : ''));
+        return ['amount' => (int) round((float) $order->json('order_amount')), 'ref' => 'cf_'.$paid['cf_payment_id'],
+            'method' => 'Cashfree · '.(self::METHODS[$group] ?? Str::headline($group))];
     }
 
     private static function phone(?string $phone): ?string

@@ -72,6 +72,10 @@
                 </dl>
             </div>
 
+            @foreach ($lead->audits as $audit)
+                @include('crm.leads._audit')
+            @endforeach
+
             {{-- Stage --}}
             <form method="POST" action="{{ route('crm.leads.stage', $lead) }}" class="card p-4 space-y-3" x-data="{ status: @js(old('status', $lead->status)) }">
                 @csrf

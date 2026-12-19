@@ -67,6 +67,11 @@ Route::post('webhooks/website-lead', [LeadController::class, 'website'])->middle
 Route::get('enquiry', [LeadController::class, 'form'])->name('enquiry.form');
 Route::post('enquiry', [LeadController::class, 'submit'])->middleware('throttle:5,1')->name('enquiry.submit');
 Route::get('enquiry/thanks', [LeadController::class, 'thanks'])->name('enquiry.thanks');
+// ₹499 Instagram audit: form → lead → Cashfree (signed link of the order) → the website's thank-you page
+Route::get('audit', [\App\Http\Controllers\AuditController::class, 'form'])->name('audit.form');
+Route::post('audit', [\App\Http\Controllers\AuditController::class, 'submit'])->middleware('throttle:10,1')->name('audit.submit');
+Route::get('audit/{order}', [\App\Http\Controllers\AuditController::class, 'pay'])->middleware(['signed', 'throttle:60,1'])->name('audit.pay');
+Route::post('audit/{order}/checkout', [\App\Http\Controllers\AuditController::class, 'checkout'])->middleware(['signed', 'throttle:20,1'])->name('audit.checkout');
 Route::get('onboarding/thanks', [OnboardingController::class, 'thanks'])->name('onboarding.thanks');
 Route::get('onboarding/{token}', [OnboardingController::class, 'form'])->name('onboarding.form');
 Route::post('onboarding/{token}', [OnboardingController::class, 'submit'])->middleware('throttle:10,1')->name('onboarding.submit');
@@ -242,6 +247,8 @@ Route::middleware(['auth', 'permission:crm_access'])->prefix('crm')->name('crm.'
     Route::post('leads/{lead}/assign', [CrmLeadController::class, 'assign'])->name('leads.assign');
     Route::post('leads/{lead}/follow-ups', [CrmLeadController::class, 'storeFollowUp'])->name('leads.follow-ups.store');
     Route::post('follow-ups/{followUp}/done', [CrmLeadController::class, 'doneFollowUp'])->name('follow-ups.done');
+    Route::post('audits/{order}/sent', [\App\Http\Controllers\AuditController::class, 'sent'])->name('audits.sent');
+    Route::post('audits/{order}/refunded', [\App\Http\Controllers\AuditController::class, 'refunded'])->name('audits.refunded');
     Route::get('follow-ups', [CrmLeadController::class, 'followUps'])->name('follow-ups.index');
     Route::post('follow-ups/{followUp}/whatsapp', [CrmLeadController::class, 'remindFollowUp'])->name('follow-ups.whatsapp');
     // Sales > Documents: common files for the sales team (Admin uploads, renames, deletes)

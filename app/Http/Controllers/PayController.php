@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
+use App\Support\AuditSales;
 use App\Support\Cashfree;
 use App\Support\OnlinePay;
 use App\Support\Razorpay;
@@ -65,7 +66,8 @@ class PayController extends Controller
     {
         abort_unless(Cashfree::validWebhook($request->getContent(), (string) $request->header('x-webhook-timestamp'), (string) $request->header('x-webhook-signature')), 401);
         if ($request->input('type') === 'PAYMENT_SUCCESS_WEBHOOK') {
-            Cashfree::record((string) $request->input('data.order.order_id')); // a failure here makes Cashfree try again later
+            $id = (string) $request->input('data.order.order_id');
+            str_starts_with($id, 'wfa_') ? AuditSales::record($id) : Cashfree::record($id); // a failure here makes Cashfree try again later
         }
 
         return response('ok');
