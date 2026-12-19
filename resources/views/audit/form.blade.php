@@ -46,12 +46,6 @@
             <x-input-error :messages="$errors->get('consent')" class="mt-2" />
         </div>
 
-        @if (config('services.turnstile.site_key') && config('services.turnstile.secret_key'))
-            <div class="cf-turnstile" data-sitekey="{{ config('services.turnstile.site_key') }}" data-appearance="interaction-only" data-size="flexible"></div>
-            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-        @endif
-        <x-input-error :messages="$errors->get('turnstile')" class="mt-2" />
-
         <button :disabled="busy" class="w-full min-h-[48px] rounded-xl bg-brand-600 text-white font-semibold disabled:opacity-60">Payment par jao</button>
         <p class="text-xs text-gray-500 text-center">PDF 48 ghante mein WhatsApp par. Time par na mile to poora ₹{{ $price }} wapas.</p>
     </form>

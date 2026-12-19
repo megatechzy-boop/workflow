@@ -50,7 +50,7 @@ class LeadController extends Controller
         ]);
         unset($data['consent']);
 
-        if (! self::turnstilePassed($request)) {
+        if (! $this->turnstilePassed($request)) {
             return back()->withInput()->withErrors(['turnstile' => 'Please complete the security check and send again.']);
         }
 
@@ -95,7 +95,7 @@ class LeadController extends Controller
      * Cloudflare Turnstile, only when both keys are set (services.turnstile). Cloudflare saying no = false;
      * Cloudflare not reachable = true (the enquiry is not lost; honeypot + throttle still apply).
      */
-    public static function turnstilePassed(Request $request): bool
+    private function turnstilePassed(Request $request): bool
     {
         $secret = (string) config('services.turnstile.secret_key');
         if ($secret === '' || (string) config('services.turnstile.site_key') === '') {

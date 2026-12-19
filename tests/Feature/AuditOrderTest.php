@@ -139,6 +139,15 @@ class AuditOrderTest extends TestCase
         $this->assertSame(2, Lead::primary()->sole()->audits()->count());
     }
 
+    public function test_no_robot_check_stops_a_buyer_and_no_welcome_message_goes(): void
+    {
+        config(['services.turnstile.site_key' => 'site-key', 'services.turnstile.secret_key' => 'secret',
+            'services.whatsapp' => ['token' => 't', 'waba_id' => '1', 'phone_id' => '2'] + (array) config('services.whatsapp')]);
+        $this->get('/audit')->assertOk()->assertDontSee('cf-turnstile');
+        $this->submit()->assertSessionHasNoErrors()->assertRedirect($this->payUrl(AuditOrder::sole()));
+        Http::assertNothingSent(); // not even a look for the welcome template
+    }
+
     public function test_wrong_details_are_refused(): void
     {
         $this->submit(['phone' => '12345', 'instagram' => 'my salon!', 'consent' => null, 'budget' => 'x'])->assertSessionHasErrors(['phone', 'instagram', 'consent', 'budget']);

@@ -13,7 +13,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
-/** ₹499 Instagram audit: public form + payment (no login), and "sent" / "refunded" on the lead page */
+/**
+ * No Turnstile here (it fails in some in-app browsers and would stop a buyer): honeypot + throttle, and no automatic WhatsApp.
+ * ₹499 Instagram audit: public form + payment (no login), and "sent" / "refunded" on the lead page
+ */
 class AuditController extends Controller
 {
     public function form(Request $request): View
@@ -48,9 +51,6 @@ class AuditController extends Controller
             'business_type.required' => 'Business type chuno.', 'budget.required' => 'Budget chuno.', 'timeline.required' => 'Ek option chuno.',
             'consent.accepted' => 'Aage badhne ke liye is box par tick karo.',
         ]);
-        if (! LeadController::turnstilePassed($request)) {
-            return back()->withInput()->withErrors(['turnstile' => 'Security check poora karke dobara bhejo.']);
-        }
 
         return redirect()->signedRoute('audit.pay', AuditSales::order($data, $this->ad($request)));
     }

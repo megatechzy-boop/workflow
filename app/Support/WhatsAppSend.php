@@ -44,6 +44,10 @@ class WhatsAppSend
     /** New website / hand-added lead: the welcome template, once, after the page has answered (never breaks the enquiry) */
     public static function welcomeLater(Lead $lead): void
     {
+        // the ₹499 audit form has no robot check: its leads get no automatic message
+        if (in_array(AuditSales::NEED, (array) $lead->needs, true)) {
+            return;
+        }
         if (! WhatsApp::ready() || $lead->duplicate_of_id || ! in_array($lead->channel, ['website', 'manual'], true)) {
             return;
         }

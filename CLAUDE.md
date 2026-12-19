@@ -83,6 +83,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   (website channel, "₹499 audit · Reel 1"; the same number unpaid within a day = same order), then Cashfree (order id `wfa_{id}_{random}`, same webhook as bills; test keys never on
   the live site), then the website's thank-you page. Paid = badge + history on the lead, Admin + assignee told, deadline 48 hours after the payment, a follow-up one day before it.
   Lead page: "Audit sent", Admin "Mark refunded" (the money goes back in Cashfree). Leads filter "₹499 audit" shows forms + paid per ad. Not in Billing.
+  No Turnstile on this form (fails in some in-app browsers; honeypot + throttle instead), so no automatic WhatsApp welcome for its leads.
 - Customer's Home "Your to-do" (`DashboardController::customerTodo`, `dashboard/_customer-todo`; left column, package then bills on the right): posts to review (Review), calendars to check,
   "Video later" Reels (Upload reel: the video straight into that row, then Approve = its task); also approved Reels (late ones too) with no video
   whose editor has not started (Upload reel only, for the editor). Only these three (owner's rule), plus "Reshoot needed" (below).
