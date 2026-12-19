@@ -40,7 +40,7 @@
                                 @if ($item->assets_count)<span class="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-purple-700"><x-icon name="paperclip" class="w-3.5 h-3.5" /> {{ $item->assets_count }} file(s) for this post</span>@endif
                             </div>
                             <span class="shrink-0 text-xs font-semibold px-2 py-1 rounded-full {{ $task->isOverdue() ? 'bg-red-100 text-red-700' : ($task->deadline->isToday() ? 'bg-accent-100 text-accent-600' : 'bg-gray-100 text-gray-700') }}">
-                                {{ $task->isOverdue() ? 'Late' : ($task->deadline->isToday() ? 'Today' : $task->deadline->format('d M')) }}
+                                {{ $task->waiting_since ? 'Waiting for client' : ($task->isOverdue() ? 'Late' : ($task->deadline->isToday() ? 'Today' : $task->deadline->format('d M'))) }}
                             </span>
                         </div>
                         @if ($item->creative_copy)<p class="text-sm text-gray-500 mt-2 line-clamp-2">{{ $item->creative_copy }}</p>@endif
@@ -74,7 +74,7 @@
                             <tr class="{{ $task->isOverdue() ? 'bg-red-50' : '' }}">
                                 <td class="px-4 py-3 whitespace-nowrap font-medium {{ $task->isOverdue() ? 'text-red-600' : '' }}">
                                     {{ $task->deadline->format('d M, D') }}
-                                    @if ($task->isOverdue())<span class="block text-xs">Late</span>@elseif ($task->deadline->isToday())<span class="block text-xs text-orange-600">Today</span>@endif
+                                    @if ($task->waiting_since)<span class="block text-xs text-amber-800">Waiting for client</span>@elseif ($task->isOverdue())<span class="block text-xs">Late</span>@elseif ($task->deadline->isToday())<span class="block text-xs text-orange-600">Today</span>@endif
                                 </td>
                                 <td class="px-4 py-3">{{ $item->calendar->client->name }}</td>
                                 <td class="px-4 py-3 whitespace-nowrap">{{ $item->post_date->format('d M') }}</td>

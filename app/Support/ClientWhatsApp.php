@@ -12,6 +12,7 @@ use App\Models\ClientMessage;
 use App\Models\Content;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Reshoot;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
@@ -23,6 +24,7 @@ use Throwable;
  * WhatsApp messages the app sends to a client's phone by itself (Clients > Edit > phone), one template each:
  * new bill, payment received, post published (+ link), files to be deleted, onboarding form, monthly report (5th),
  * posts / calendar waiting for approval and Reel videos not sent yet (each at most every 3 days).
+ * and a reshoot the editor asked for.
  * Events only add a row (never slow or break a page); whatsapp:clients sends them, never 22:00–09:00.
  * A template not approved yet = the message is skipped, not kept for later. Internal brands get nothing.
  */
@@ -37,6 +39,7 @@ class ClientWhatsApp
         'report' => 'report_ready',
         'approval' => 'approval_pending',
         'video' => 'video_needed',
+        'reshoot' => 'reshoot_needed',
     ];
 
     /** Reminders (approval, video) and the report go out from this hour */
@@ -82,6 +85,9 @@ class ClientWhatsApp
             self::TEMPLATES['video'] => $t('Reel video needed (client)',
                 "Hi {{1}}, we are waiting for your video for {{2}}. Please upload it in the {$biz} app here: {{3}} , or send it on this chat, so we can make it on time.",
                 ['Sunrise Yoga', 'the reel of 12 Jan', $link]),
+            self::TEMPLATES['reshoot'] => $t('Reshoot needed (client)',
+                "Hi {{1}}, we need a new video for {{2}}. Reason: {{3}} . Please shoot it again and upload it in the {$biz} app here: {{4}} , or send it on this chat.",
+                ['Sunrise Yoga', 'the reel of 12 Jan', 'Sound is not clear: no voice after 0:15', $link]),
         ];
     }
 
@@ -118,6 +124,12 @@ class ClientWhatsApp
         if (! $client->onboarded_at) {
             self::add($client, 'onboarding', 'onboarding-'.$client->id);
         }
+    }
+
+    /** The editor asked for a new video: with a normal message inside 24 h, else the template */
+    public static function reshoot(Reshoot $reshoot): void
+    {
+        self::add($reshoot->item->calendar->client, 'reshoot', 'reshoot-'.$reshoot->id, ['reshoot' => $reshoot->id]);
     }
 
     private static function add(?Client $client, string $kind, string $key, array $data = []): void
@@ -191,6 +203,18 @@ class ClientWhatsApp
         $client = $message->client;
         try {
             $params = WhatsApp::ready() && $client->phone ? self::params($message) : null;
+            $chat = $params !== null && $message->kind === 'reshoot' ? WhatsAppSend::chatFor($client->phone, $client->name) : null;
+            if ($chat?->windowEndsAt()) {
+                // The same words as the template, which Meta may not have approved yet
+                $body = self::readyTemplates()[self::TEMPLATES['reshoot']]['body'];
+                foreach ([$client->name, ...$params] as $i => $value) {
+                    $body = str_replace('{{'.($i + 1).'}}', $value, $body);
+                }
+                WhatsApp::sendText($chat, $body, null);
+                $message->update(['status' => 'sent', 'sent_at' => now()]);
+
+                return true;
+            }
             $template = $params === null ? null : WhatsAppTemplates::approved(self::TEMPLATES[$message->kind]);
             $skip = match (true) {
                 ! WhatsApp::ready() => 'WhatsApp is not connected.',
@@ -236,6 +260,8 @@ class ClientWhatsApp
             'video' => ($rows = self::videoRows()->where('calendar.client_id', $client->id))->isNotEmpty()
                 ? [$rows->count() === 1 ? 'the reel of '.$rows->first()->post_date->format('d M') : $rows->count().' reels ('.$rows->map(fn ($r) => $r->post_date->format('d M'))->implode(', ').')',
                     route('calendars.show', $rows->first()->calendar)] : null,
+            'reshoot' => ($reshoot = Reshoot::open()->with('item')->find($data['reshoot'] ?? 0))
+                ? ['the reel of '.$reshoot->item->post_date->format('d M'), Str::squish($reshoot->why()), route('dashboard')] : null,
             default => throw new RuntimeException('Unknown message.'),
         };
     }

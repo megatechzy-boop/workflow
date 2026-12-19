@@ -50,7 +50,10 @@ class TaskController extends Controller
 
         $task->load(['item.calendar.client', 'item.assets.uploader', 'assignee', 'contents.approver']);
 
-        return view('tasks.show', ['task' => $task]);
+        $reshoots = $task->item->reshoots()->whereNull('cancelled_at')->get();
+
+        return view('tasks.show', ['task' => $task, 'reshoot' => $reshoots->firstWhere('done_at', null),
+            'oldAssets' => $reshoots->pluck('old_asset_ids')->flatten()->all()]);
     }
 
     /** Pick a member for each post of an approved calendar; the deadline is automatic */

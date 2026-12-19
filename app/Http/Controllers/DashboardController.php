@@ -12,6 +12,7 @@ use App\Models\CalendarItem;
 use App\Models\Content;
 use App\Models\Invoice;
 use App\Models\PointEntry;
+use App\Models\Reshoot;
 use App\Models\Task;
 use App\Support\AdminHome;
 use Illuminate\Http\Request;
@@ -46,8 +47,8 @@ class DashboardController extends Controller
         if ($user->role->isCreator()) {
             $mine = Task::where('assigned_to', $user->id)->where('status', 'pending');
             $cards[] = ['My pending tasks', (clone $mine)->count(), route('tasks.index')];
-            $cards[] = ['Due today', (clone $mine)->whereDate('deadline', today())->count(), route('tasks.index')];
-            $cards[] = ['Late', (clone $mine)->whereDate('deadline', '<', today())->count(), route('tasks.index'), 'red'];
+            $cards[] = ['Due today', (clone $mine)->whereNull('waiting_since')->whereDate('deadline', today())->count(), route('tasks.index')];
+            $cards[] = ['Late', (clone $mine)->late()->count(), route('tasks.index'), 'red'];
             $cards[] = ['My points this month', (int) PointEntry::where('user_id', $user->id)
                 ->where('created_at', '>=', now()->startOfMonth())->sum('points'), route('leaderboard')];
         }
@@ -64,7 +65,7 @@ class DashboardController extends Controller
         }
 
         if ($user->hasPermission(Permission::ViewAllTasks)) {
-            $cards[] = ['Late tasks (team)', Task::where('status', 'pending')->whereDate('deadline', '<', today())->count(), route('tasks.index'), 'red'];
+            $cards[] = ['Late tasks (team)', Task::late()->count(), route('tasks.index'), 'red'];
             $cards[] = ['Waiting for customers', Content::where('status', ContentStatus::ClientReview)->count()
                 + Calendar::where('status', CalendarStatus::ApproverApproved)->count(), route('contents.index', ['status' => ContentStatus::ClientReview->value])];
             $cards[] = ['Posts this week', CalendarItem::whereBetween('post_date', [now()->startOfWeek(), now()->endOfWeek()])->count(), route('schedule')];
@@ -94,7 +95,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Customer's "Your to-do" on Home (owner: only these three), each with its button: Reels waiting for their video
+     * Customer's "Your to-do" on Home (owner: only these three, plus a reshoot the editor asked for), each with its button: Reels waiting for their video
      * (Upload video, then Approve), calendars to approve, finished posts / carousels / reels to approve.
      */
     private function customerTodo($user): array
@@ -115,7 +116,10 @@ class DashboardController extends Controller
         $review = Content::with('task.item')->where('status', ContentStatus::ClientReview)
             ->whereHas('task.item.calendar', $mine)->oldest('updated_at')->limit(15)->get();
 
-        return compact('video', 'calendars', 'review');
+        // The editor asked for a new video (Reshoot)
+        $reshoots = Reshoot::open()->with('item.calendar')->whereHas('item.calendar', $mine)->oldest()->get();
+
+        return compact('video', 'calendars', 'review', 'reshoots');
     }
 
     /** "Today's work": [label, detail, badge, badge colour, url] — own tasks, content to review, team's late tasks */
@@ -138,7 +142,7 @@ class DashboardController extends Controller
             }
         }
         if ($user->hasPermission(Permission::ViewAllTasks)) {
-            $late = Task::with('item.calendar.client', 'assignee')->where('status', 'pending')->whereDate('deadline', '<', today())->orderBy('deadline')->limit(5)->get();
+            $late = Task::with('item.calendar.client', 'assignee')->late()->orderBy('deadline')->limit(5)->get();
             foreach ($late as $t) {
                 $rows[] = [$t->item->calendar->client->name, $t->assignee->name.' · post '.$t->item->post_date->format('d M'), $t->dueLabel(), 'bg-red-100 text-red-800', route('tasks.show', $t)];
             }

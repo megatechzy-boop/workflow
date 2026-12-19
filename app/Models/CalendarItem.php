@@ -104,6 +104,11 @@ class CalendarItem extends Model
         return $this->hasMany(Asset::class)->latest();
     }
 
+    public function reshoots(): HasMany
+    {
+        return $this->hasMany(Reshoot::class);
+    }
+
     /** The team is already working on it: no edit, no delete, no second answer in the calendar check */
     public function isLocked(): bool
     {

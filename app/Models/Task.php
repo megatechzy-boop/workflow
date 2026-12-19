@@ -17,7 +17,7 @@ class Task extends Model
 
     protected function casts(): array
     {
-        return ['deadline' => 'date', 'submitted_at' => 'datetime', 'reminded_on' => 'date'];
+        return ['deadline' => 'date', 'submitted_at' => 'datetime', 'reminded_on' => 'date', 'waiting_since' => 'datetime'];
     }
 
     /** Auto deadline: 2 days before the posting date, never before today */
@@ -92,7 +92,22 @@ class Task extends Model
     /** Pending tasks overdue, due today or due tomorrow (9 am digest + dashboard "Today's work") */
     public function scopeDueSoon($query)
     {
-        return $query->where('status', 'pending')->whereDate('deadline', '<=', today()->addDay())->orderBy('deadline');
+        return $query->where('status', 'pending')->whereNull('waiting_since')->whereDate('deadline', '<=', today()->addDay())->orderBy('deadline');
+    }
+
+    /** Pending past the deadline; one waiting for the Customer's new video (Reshoot) is not late */
+    public function scopeLate($query)
+    {
+        return $query->where('status', 'pending')->whereNull('waiting_since')->whereDate('deadline', '<', today());
+    }
+
+    /** The Reel's editor (or Admin), once the Customer's video is there and before the Reel is uploaded; one request at a time */
+    public function canAskReshoot(User $user): bool
+    {
+        return ($this->assigned_to === $user->id || $user->isAdmin())
+            && $this->status === 'pending' && ! $this->waiting_since && $this->item->isReel()
+            && $this->contents()->doesntExist()
+            && $this->item->assets()->where('mime', 'like', 'video/%')->exists();
     }
 
     /** "Overdue since 03 Nov" / "Due today" / "Due tomorrow" */
@@ -130,7 +145,7 @@ class Task extends Model
 
     public function isOverdue(): bool
     {
-        return $this->status === 'pending' && $this->deadline->lt(today());
+        return $this->status === 'pending' && ! $this->waiting_since && $this->deadline->lt(today());
     }
 
     public function item(): BelongsTo

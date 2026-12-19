@@ -15,6 +15,7 @@ use App\Models\ContentMedia;
 use App\Models\ContentVersion;
 use App\Models\MetaPost;
 use App\Models\PointEntry;
+use App\Models\Reshoot;
 use App\Models\Task;
 use App\Models\User;
 use App\Support\CaptionAi;
@@ -105,6 +106,7 @@ class ContentController extends Controller
             $uploaded = $task->contents()->get()->map(fn ($c) => $c->type())->unique();
             if (collect($formats)->every(fn ($f) => $uploaded->contains($f))) {
                 $task->update(['status' => 'submitted', 'submitted_at' => $task->submitted_at ?? now()]);
+                Reshoot::cancel($task); // made with the old video after all
                 PointEntry::forSubmittedTask($task);
             }
 

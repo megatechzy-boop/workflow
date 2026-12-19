@@ -81,7 +81,11 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   never one made client or Won.
 - Customer's Home "Your to-do" (`DashboardController::customerTodo`, `dashboard/_customer-todo`; left column, package then bills on the right): posts to review (Review), calendars to check,
   "Video later" Reels (Upload reel: the video straight into that row, then Approve = its task); also approved Reels (late ones too) with no video
-  whose editor has not started (Upload reel only, for the editor). Only these three (owner's rule).
+  whose editor has not started (Upload reel only, for the editor). Only these three (owner's rule), plus "Reshoot needed" (below).
+  Reshoot (`App\Models\Reshoot`, task page under "Files for this post"): the Reel's editor (or Admin) asks the Customer directly for a new video with a
+  reason + message (bell / push / email, Home, WhatsApp `reshoot_needed`, normal text inside 24 h); Admin / Ops / brand SMMs are told. `tasks.waiting_since`
+  set = "Waiting for client": not late, no reminders. A new video under the post (Customer's upload, or the team's "Post" picker) ends it: older files get
+  "Old", deadline at least 2 days away, planners warned when the post date is at risk. Uploading the Reel anyway or "Cancel request" also ends it.
   Team (not Designers / Editors, not the Customer) puts any Brand file under a post with the "Post" picker on Assets (`assets.link`; the row's
   Designer / Editor is told), for files the Customer sent to Brand files.
 - Admin's Home (`App\Support\AdminHome`, `dashboard/admin`; everyone else keeps `dashboard.blade.php`): cards (payment pending, received this month, follow-ups, late tasks),

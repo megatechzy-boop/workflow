@@ -86,6 +86,8 @@ Route::middleware('auth')->group(function () {
     Route::post('calendars/{calendar}/assign', [TaskController::class, 'assign'])->name('calendars.assign');
     Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
     Route::get('tasks/{task}', [TaskController::class, 'show'])->name('tasks.show');
+    Route::post('tasks/{task}/reshoot', [\App\Http\Controllers\ReshootController::class, 'store'])->name('tasks.reshoot.store');
+    Route::delete('tasks/{task}/reshoot', [\App\Http\Controllers\ReshootController::class, 'destroy'])->name('tasks.reshoot.destroy');
 
     // Content upload + approval (permissions in ContentPolicy)
     Route::post('tasks/{task}/contents', [ContentController::class, 'store'])->name('tasks.contents.store');

@@ -22,7 +22,7 @@ class AdminHome
         // Sent, not paid and not moved into a later bill: the oldest due date first
         $bills = Invoice::with('client', 'payments')->whereNotNull('sent_at')->whereNull('paid_at')->whereNull('carried_to_id')
             ->orderBy('due_date')->orderBy('id')->get()->filter(fn ($b) => $b->open() > 0)->values();
-        $late = Task::with('item.calendar.client')->where('status', 'pending')->whereDate('deadline', '<', today())->get();
+        $late = Task::with('item.calendar.client')->late()->get();
 
         // Same leads as the Follow-ups badge in the menu
         $followUps = fn () => Lead::primary()->whereIn('status', Lead::OPEN);
@@ -87,7 +87,7 @@ class AdminHome
     private static function team(User $admin): array
     {
         $days = Attendance::whereDate('date', today())->get()->keyBy('user_id');
-        $tasks = Task::where('status', 'pending')->get(['assigned_to', 'deadline'])->groupBy('assigned_to');
+        $tasks = Task::where('status', 'pending')->get(['assigned_to', 'deadline', 'status', 'waiting_since'])->groupBy('assigned_to');
         $out = fn (string $text, string $tone, int $order) => compact('text', 'tone', 'order');
 
         return User::staff()->where('id', '!=', $admin->id)->map(function (User $u) use ($days, $tasks, $out) {
@@ -106,7 +106,7 @@ class AdminHome
                     default => $out('Not in yet', 'bg-red-100 text-red-800', 0),
                 },
                 'pending' => $mine->count(),
-                'late' => $mine->filter(fn ($t) => $t->deadline->lt(today()))->count(),
+                'late' => $mine->filter(fn ($t) => $t->isOverdue())->count(),
             ];
         })->sortBy(fn ($r) => [$r['state']['order'], $r['user']->name])->values()->all();
     }

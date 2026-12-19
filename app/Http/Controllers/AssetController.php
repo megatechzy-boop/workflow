@@ -9,6 +9,7 @@ use App\Models\Asset;
 use App\Models\CalendarItem;
 use App\Models\Client;
 use App\Models\ContentMedia;
+use App\Models\Reshoot;
 use App\Models\User;
 use App\Support\FileStore;
 use App\Support\Notify;
@@ -138,7 +139,9 @@ class AssetController extends Controller
         // Several files are sent one per request ("X-Upload-Part: 2/4"): tell the team once, after the last one
         [$part, $parts] = array_map('intval', explode('/', $request->header('X-Upload-Part', '1/1')) + [1 => 1]);
         $total = $parts > 1 ? $parts : count($stored);
-        if ($user->role === Role::Client && $part >= $parts) {
+        // A new video for an open reshoot tells the team by itself
+        $reshot = $part >= $parts && ! empty($data['calendar_item_id']) && Reshoot::received(CalendarItem::find($data['calendar_item_id']));
+        if ($user->role === Role::Client && $part >= $parts && ! $reshot) {
             $this->notifyTeam($clientId, $data['calendar_item_id'] ?? null, $total);
         }
 
@@ -285,7 +288,7 @@ class AssetController extends Controller
     /** The row's Designer / Editor hears about files put under their post */
     private function notifyLinked(User $by, CalendarItem $item, string $what): void
     {
-        if ($item->task?->assignee) {
+        if (! Reshoot::received($item) && $item->task?->assignee) {
             Notify::send([$item->task->assignee], 'File added for a post',
                 $by->name.' added '.$what.' to the '.$item->post_date?->format('d M').' post of '.$item->calendar->client->name.'.',
                 route('tasks.show', $item->task));

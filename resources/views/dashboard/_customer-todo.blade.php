@@ -2,7 +2,7 @@
 @php
     $title = fn ($item) => ($item->post_date?->format('d M') ?? 'No date').' · '.$item->typeLabel()
         .(($topic = trim((string) ($item->creative_copy ?: $item->brief))) !== '' ? ' · '.\Illuminate\Support\Str::limit($topic, 40) : '');
-    $empty = $video->isEmpty() && $calendars->isEmpty() && $review->isEmpty();
+    $empty = $video->isEmpty() && $calendars->isEmpty() && $review->isEmpty() && $reshoots->isEmpty();
 @endphp
 
 <section class="card overflow-hidden">
@@ -13,6 +13,23 @@
     @if ($empty)
         <p class="px-4 py-6 text-center text-sm text-gray-500">Nothing waiting for you right now.</p>
     @endif
+
+    @foreach ($reshoots as $reshoot)
+        <div class="px-4 py-3 border-b border-gray-100 bg-amber-50">
+            <div class="font-medium text-gray-900 line-clamp-2">{{ $title($reshoot->item) }}</div>
+            <div class="text-sm font-semibold text-amber-800">Reshoot needed</div>
+            <p class="text-sm text-amber-800">{{ $reshoot->why() }}</p>
+            <form method="POST" action="{{ route('assets.store') }}" enctype="multipart/form-data" data-split-upload class="mt-2">
+                @csrf
+                <input type="hidden" name="client_id" value="{{ $reshoot->item->calendar->client_id }}">
+                <input type="hidden" name="calendar_item_id" value="{{ $reshoot->calendar_item_id }}">
+                <label class="cursor-pointer px-4 min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-brand-600 text-white text-sm font-semibold">
+                    <x-icon name="film" class="w-4 h-4" /> Upload new video
+                    <input type="file" name="files[]" multiple accept="video/mp4,video/quicktime" class="sr-only" onchange="this.form.requestSubmit()">
+                </label>
+            </form>
+        </div>
+    @endforeach
 
     @foreach ($review as $content)
         <div class="flex items-center gap-3 px-4 py-3 border-b border-gray-100">

@@ -10,6 +10,7 @@
             <div class="text-right {{ $task->isOverdue() ? 'text-red-600' : 'text-gray-700' }}">
                 <div class="text-xs uppercase">Deadline</div>
                 <div class="font-semibold">{{ $task->deadline->format('d M, D') }} {{ $task->isOverdue() ? '(Late)' : '' }}</div>
+                @if ($task->waiting_since)<div class="text-xs font-semibold text-amber-800">Waiting for client</div>@endif
             </div>
         </div>
     </x-slot>
@@ -54,11 +55,13 @@
                                 <div class="p-2 text-xs space-y-1">
                                     <div class="font-medium text-gray-800 truncate" title="{{ $asset->original_name }}">{{ $asset->original_name }}</div>
                                     <div class="text-gray-500">{{ $asset->sizeLabel() }} · {{ $asset->uploader->name }} · {{ $asset->created_at->format('d M') }}</div>
+                                    @if (in_array($asset->id, $oldAssets))<span class="inline-block px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-semibold">Old</span>@endif
                                     <a href="{{ route('assets.download', $asset) }}" class="inline-flex items-center gap-1 text-brand-600 font-semibold hover:underline"><x-icon name="download" class="w-4 h-4" /> Download</a>
                                 </div>
                             </div>
                         @endforeach
                     </div>
+                    @include('tasks._reshoot')
                 </div>
             @endif
 
