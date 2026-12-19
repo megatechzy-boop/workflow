@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\MetaAdAccount;
 use App\Models\MetaPage;
 use App\Models\Package;
+use App\Support\Billing;
 use App\Support\ReviewTemplates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class ClientController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Client::create($this->validated($request));
+        Client::create($this->validated($request, new Client));
 
         return redirect()->route('clients.index')->with('status', 'Client added.');
     }
@@ -48,9 +49,11 @@ class ClientController extends Controller
 
     public function update(Request $request, Client $client): RedirectResponse
     {
-        $client->update($this->validated($request));
+        $client->update($this->validated($request, $client));
+        $changed = $client->wasChanged(['custom_price', 'package_id']) ? Billing::refreshUnsent($client) : 0;
 
-        return redirect()->route('clients.index')->with('status', 'Client updated.');
+        return redirect()->route('clients.index')
+            ->with('status', 'Client updated.'.($changed ? " {$changed} bill(s) not sent yet now use the new price." : ''));
     }
 
     public function destroy(Client $client): RedirectResponse
@@ -70,7 +73,7 @@ class ClientController extends Controller
         return Package::where('is_active', true)->orWhere('id', $client?->package_id)->orderBy('price')->get();
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, Client $client): array
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -80,6 +83,8 @@ class ClientController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
             'package_id' => ['nullable', 'exists:packages,id'],
             'package_start' => ['nullable', 'date'],
+            'price_type' => ['nullable', 'in:package,custom'],
+            'custom_price' => ['exclude_unless:price_type,custom', 'required', 'integer', 'min:1', 'max:10000000'],
             'meta_page_id' => ['nullable', 'exists:meta_pages,id'],
             'meta_ad_account_id' => ['nullable', 'exists:meta_ad_accounts,id'],
             'gbp_languages' => ['nullable', 'array'],
@@ -87,7 +92,15 @@ class ClientController extends Controller
             'caption_languages' => ['nullable', 'array'],
             'caption_languages.*' => [Rule::in(array_keys(ReviewTemplates::LANGUAGES))],
             'caption_style' => ['nullable', 'string', 'max:3000'],
-        ]);
+        ], ['custom_price.required' => 'Type the custom price, or pick the package price.']);
+        unset($data['price_type']);
+        $package = $data['package_id'] ?? null;
+        if (! $package || ! $request->user()->isAdmin()) {
+            // Only the Admin sets a custom price; it belongs to its package, so another package (or none) ends it
+            $data['custom_price'] = $package && (int) $package === $client->package_id ? $client->custom_price : null;
+        } else {
+            $data['custom_price'] = $request->has('price_type') ? ($data['custom_price'] ?? null) : $client->custom_price;
+        }
         // Kept in list order (the first ticked one is the review fallback); none ticked = English
         foreach (['gbp_languages', 'caption_languages'] as $field) {
             $data[$field] = array_values(array_intersect(array_keys(ReviewTemplates::LANGUAGES), $data[$field] ?? [])) ?: ['en'];

@@ -47,9 +47,33 @@ class Billing
         return $made;
     }
 
+    /** New package or price on the client: their monthly bills not sent yet follow (sent ones stay as the Customer saw them) */
+    public static function refreshUnsent(Client $client): int
+    {
+        if (! $client->load('package')->package) {
+            return 0;
+        }
+        $bills = Invoice::where('client_id', $client->id)->whereNotNull('month')->whereNull('sent_at')->whereNull('paid_at')->doesntHave('payments')->get();
+        $bills->each(fn (Invoice $bill) => self::setPackageLine($bill, $client->package->name, $client->monthlyPrice()));
+
+        return $bills->count();
+    }
+
+    /** Only the package line changes (ad spend, extras and a previous balance stay); old bills: the first line */
+    public static function setPackageLine(Invoice $bill, string $package, int $price): void
+    {
+        $items = $bill->items;
+        $at = collect($items)->search(fn ($i) => ($i['kind'] ?? null) === 'package');
+        $items[$at === false ? 0 : $at] = ['name' => $package.' package', 'detail' => $bill->month->format('F Y'), 'qty' => 1, 'rate' => $price, 'kind' => 'package'];
+        $bill->items = $items;
+        $bill->package_name = $package;
+        $bill->amount = $bill->subtotal() + $bill->gstAmount();
+        $bill->save();
+    }
+
     public static function makeFor(Client $client, CarbonImmutable $month, ?string $token): Invoice
     {
-        $items = [['name' => $client->package->name.' package', 'detail' => $month->format('F Y'), 'qty' => 1, 'rate' => $client->package->price, 'kind' => 'package']];
+        $items = [['name' => $client->package->name.' package', 'detail' => $month->format('F Y'), 'qty' => 1, 'rate' => $client->monthlyPrice(), 'kind' => 'package']];
 
         // Last month's ad spend from the client's ad account (empty when not linked or Meta refuses: add it by hand)
         $spentIn = $month->subMonth();

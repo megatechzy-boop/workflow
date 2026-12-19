@@ -202,6 +202,6 @@ class DashboardController extends Controller
             ->pluck('post_type')
             ->countBy(fn ($type) => Content::typeOf($type)->value);
 
-        return ['package' => $package, 'since' => $user->client->package_start, 'published' => $published];
+        return ['package' => $package, 'price' => $user->client->monthlyPrice(), 'since' => $user->client->package_start, 'published' => $published];
     }
 }

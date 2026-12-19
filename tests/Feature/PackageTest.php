@@ -68,4 +68,50 @@ class PackageTest extends TestCase
         $this->actingAs($customer)->get(route('dashboard'))
             ->assertOk()->assertSee('Your package')->assertSee('Starter')->assertSee('₹7,500')->assertSee('0/4');
     }
+
+    public function test_custom_price_for_one_client(): void
+    {
+        $this->travelTo('2026-12-19 11:00');
+        $admin = User::factory()->create(['role' => Role::Admin]);
+        $growth = Package::firstWhere('name', 'Growth');
+        $starter = Package::firstWhere('name', 'Starter');
+        $client = Client::create(['name' => 'Acme', 'package_id' => $growth->id]);
+        $other = Client::create(['name' => 'Beta', 'package_id' => $growth->id]);
+        $december = \App\Support\Billing::makeFor($client, \Carbon\CarbonImmutable::parse('2026-12-01'), null);
+        $december->update(['sent_at' => now()]);
+        $january = \App\Support\Billing::makeFor($client, \Carbon\CarbonImmutable::parse('2027-01-01'), null);
+        $rate = fn ($bill) => (int) collect($bill->fresh()->items)->firstWhere('kind', 'package')['rate'];
+        $old = $rate($december);
+        $form = ['name' => 'Acme', 'is_active' => 1, 'package_id' => $growth->id];
+
+        $this->actingAs($admin)->get(route('clients.edit', $client))->assertOk()->assertSee('Custom price');
+        $this->put(route('clients.update', $client), $form + ['price_type' => 'custom'])->assertSessionHasErrors('custom_price');
+        $this->put(route('clients.update', $client), $form + ['price_type' => 'custom', 'custom_price' => 6000])->assertSessionHasNoErrors();
+        $this->assertSame([6000, $growth->price], [$client->fresh()->monthlyPrice(), $other->monthlyPrice()]);
+        $this->assertSame([$old, 6000], [$rate($december), $rate($january)]); // only the bill not sent yet
+        $this->get(route('clients.index'))->assertSee('₹6,000')->assertSee('Custom price (package');
+
+        // The package gets dearer: this client's price and bills stay
+        $this->put(route('admin.packages.update', $growth), ['name' => 'Growth', 'price' => 12000, 'platforms' => $growth->platforms, 'static_posts' => 4, 'carousel_posts' => 4, 'reels' => 4, 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame(12000, $growth->fresh()->price);
+        $this->assertSame([$old, 6000], [$rate($december), $rate($january)]);
+
+        // The Customer sees only their own price
+        $customer = User::factory()->create(['role' => Role::Client, 'client_id' => $client->id]);
+        $this->actingAs($customer)->get('/dashboard')->assertSee('₹6,000')->assertDontSee('12,000');
+
+        // Ops Manager: cannot set it, saving keeps it, another package ends it
+        $this->actingAs(User::factory()->create(['role' => Role::Manager]));
+        $this->get(route('clients.edit', $client))->assertOk()->assertDontSee('name="custom_price"', false);
+        $this->put(route('clients.update', $client), $form + ['price_type' => 'custom', 'custom_price' => 1]);
+        $this->assertSame(6000, $client->fresh()->custom_price);
+        $this->put(route('clients.update', $client), ['package_id' => $starter->id] + $form);
+        $this->assertNull($client->fresh()->custom_price);
+
+        // Admin: back to the package price
+        $client->update(['custom_price' => 4000]);
+        $this->actingAs($admin)->put(route('clients.update', $client), ['package_id' => $starter->id, 'price_type' => 'package', 'custom_price' => 4000] + $form);
+        $this->assertSame($starter->price, $client->fresh()->monthlyPrice());
+        $this->assertSame($starter->price, $rate($january));
+    }
 }

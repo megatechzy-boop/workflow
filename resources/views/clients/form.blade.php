@@ -88,6 +88,26 @@
                         </div>
                     </div>
 
+                    @if (auth()->user()->isAdmin())
+                        @php($priceType = old('price_type', $client->custom_price !== null ? 'custom' : 'package'))
+                        <fieldset x-data="{ type: @js($priceType) }">
+                            <legend class="text-sm font-medium text-gray-700">Monthly price</legend>
+                            <div class="mt-1 flex flex-wrap gap-4">
+                                @foreach (['package' => 'Package price', 'custom' => 'Custom price'] as $key => $label)
+                                    <label class="min-h-[44px] inline-flex items-center gap-2 text-sm text-gray-700">
+                                        <input type="radio" name="price_type" value="{{ $key }}" x-model="type" @checked($priceType === $key) class="border-gray-300 text-brand-600 focus:ring-brand-500"> {{ $label }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            <div x-show="type === 'custom'" @if ($priceType !== 'custom') x-cloak @endif>
+                                <x-input-label for="custom_price" value="Custom price per month (₹)" />
+                                <x-text-input id="custom_price" name="custom_price" type="number" min="1" inputmode="numeric" class="mt-1 block w-full sm:w-64" :value="old('custom_price', $client->custom_price)" x-bind:disabled="type !== 'custom'" />
+                                <p class="mt-1 text-xs text-gray-500">Only for this client. It stays the same when the package price changes. Bills already sent do not change.</p>
+                            </div>
+                            <x-input-error :messages="$errors->get('custom_price')" class="mt-2" />
+                        </fieldset>
+                    @endif
+
                     @if ($metaPages->isNotEmpty())
                         <div>
                             <x-input-label for="meta_page_id" value="Facebook Page (approved posts publish here and on its Instagram)" />

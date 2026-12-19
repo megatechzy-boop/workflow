@@ -46,23 +46,16 @@ class PackageController extends Controller
             ->with('status', 'Package updated.'.($changed ? " {$changed} unpaid bill(s) now use the new price." : ''));
     }
 
-    /** Monthly bills of this package with no payment yet follow the current name and price */
+    /** Monthly bills of this package with no payment yet follow the current name and price (not for a client with a custom price) */
     private function refreshUnpaidBills(Package $package, string $oldName): int
     {
         $bills = Invoice::whereNotNull('month')->whereNull('paid_at')->doesntHave('payments')
             ->whereIn('package_name', [$oldName, $package->name])
-            ->whereHas('client', fn ($q) => $q->where('package_id', $package->id))
+            ->whereHas('client', fn ($q) => $q->where('package_id', $package->id)->whereNull('custom_price'))
             ->get();
 
         foreach ($bills as $bill) {
-            // Only the package line changes (ad spend, extras and a previous balance stay); old bills: the first line
-            $items = $bill->items;
-            $at = collect($items)->search(fn ($i) => ($i['kind'] ?? null) === 'package');
-            $items[$at === false ? 0 : $at] = ['name' => $package->name.' package', 'detail' => $bill->month->format('F Y'), 'qty' => 1, 'rate' => $package->price, 'kind' => 'package'];
-            $bill->items = $items;
-            $bill->package_name = $package->name;
-            $bill->amount = $bill->subtotal() + $bill->gstAmount();
-            $bill->save();
+            \App\Support\Billing::setPackageLine($bill, $package->name, $package->price);
         }
 
         return $bills->count();

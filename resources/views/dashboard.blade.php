@@ -34,7 +34,7 @@
                             <div class="text-sm text-gray-500">Your package</div>
                             <div class="flex items-baseline justify-between gap-3">
                                 <div class="text-xl font-bold text-gray-900">{{ $package->name }}</div>
-                                <div class="font-semibold">{{ $package->priceLabel() }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
+                                <div class="font-semibold">₹{{ number_format($myPackage['price']) }}<span class="text-sm font-normal text-gray-500"> / month</span></div>
                             </div>
                             @if ($myPackage['since'])
                                 <div class="text-xs text-gray-500">Active since {{ $myPackage['since']->format('d M Y') }}</div>

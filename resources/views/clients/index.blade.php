@@ -37,7 +37,8 @@
                                     @if ($client->package)
                                         <div>{{ $client->package->name }}</div>
                                         @if (auth()->user()->hasPermission(App\Enums\Permission::ViewPrices))
-                                            <div class="text-gray-500">{{ $client->package->priceLabel() }} / month</div>
+                                            <div class="text-gray-500">₹{{ number_format($client->monthlyPrice()) }} / month</div>
+                                            @if ($client->custom_price !== null)<div class="text-xs text-gray-500">Custom price (package {{ $client->package->priceLabel() }})</div>@endif
                                         @endif
                                     @else
                                         <span class="text-gray-400">None</span>

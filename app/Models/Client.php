@@ -11,14 +11,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Client extends Model
 {
-    protected $fillable = ['name', 'contact_email', 'phone', 'address', 'notes', 'is_active', 'package_id', 'package_start', 'onboarding_token', 'onboarding', 'onboarded_at', 'meta_page_id', 'meta_ad_account_id', 'is_internal', 'meta_pixel_id',
+    protected $fillable = ['name', 'contact_email', 'phone', 'address', 'notes', 'is_active', 'package_id', 'custom_price', 'package_start', 'onboarding_token', 'onboarding', 'onboarded_at', 'meta_page_id', 'meta_ad_account_id', 'is_internal', 'meta_pixel_id',
         'gbp_auto_reply', 'gbp_languages', 'is_healthcare', 'caption_languages', 'caption_style'];
 
     protected $attributes = ['is_active' => true];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'is_internal' => 'boolean', 'gbp_auto_reply' => 'boolean', 'is_healthcare' => 'boolean', 'package_start' => 'date', 'onboarding' => 'array', 'onboarded_at' => 'datetime',
+        return ['custom_price' => 'integer', 'is_active' => 'boolean', 'is_internal' => 'boolean', 'gbp_auto_reply' => 'boolean', 'is_healthcare' => 'boolean', 'package_start' => 'date', 'onboarding' => 'array', 'onboarded_at' => 'datetime',
             'caption_languages' => 'array', 'gbp_languages' => 'array'];
     }
 
@@ -63,6 +63,12 @@ class Client extends Model
     public function package(): BelongsTo
     {
         return $this->belongsTo(Package::class);
+    }
+
+    /** What this client pays a month: their custom price, else the package's */
+    public function monthlyPrice(): int
+    {
+        return $this->custom_price ?? (int) $this->package?->price;
     }
 
     public function users(): HasMany

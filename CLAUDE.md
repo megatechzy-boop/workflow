@@ -131,6 +131,8 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
 - Packages (Admin > Packages, from the PDF): each client has one. Price only for Admin, roles with
   "See package prices" (Ops Manager by default) and the client's own Customer. Calendar page shows
   posts vs package quota; Designers/Editors see no services list.
+  Clients > Edit "Monthly price" (Admin only): package price or the client's own `custom_price` (`Client::monthlyPrice()`: bills, lists, Customer's Home).
+  A package price change skips clients with a custom price; changing it on the client updates only bills not sent yet; another package picked by someone else (not the Admin) ends it.
 - Check-in first (owner's rule, `RequireCheckIn`, `business.check_in_gate`, off in tests except `CheckInGateTest`): every team member, Admin too
   (not the Customer), opening any page before today's check-in goes to `/check-in` and after it on to that page. Not on Sundays, not on a day the
   Admin already marked (half day / leave). Only page opens are stopped (no JSON calls, uploads, pictures).

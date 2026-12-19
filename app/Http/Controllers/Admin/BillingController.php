@@ -47,8 +47,8 @@ class BillingController extends Controller
 
         return view('office.invoice-form', [
             'clients' => $clients,
-            // Choosing a client fills the first line from its package (current price)
-            'packages' => $clients->filter->package->mapWithKeys(fn ($c) => [$c->id => ['name' => $c->package->name, 'price' => $c->package->price]]),
+            // Choosing a client fills the first line from its package (the client's custom price if set)
+            'packages' => $clients->filter->package->mapWithKeys(fn ($c) => [$c->id => ['name' => $c->package->name, 'price' => $c->monthlyPrice()]]),
         ]);
     }
 
