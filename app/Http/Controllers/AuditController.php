@@ -45,11 +45,11 @@ class AuditController extends Controller
             'timeline' => ['required', Rule::in(AuditOrder::TIMELINES)],
             'consent' => ['accepted'],
         ], [
-            'name.required' => 'Apna naam likho.',
-            'phone.required' => '10 digit ka WhatsApp number likho.', 'phone.regex' => '10 digit ka WhatsApp number likho.',
-            'instagram.required' => 'Apni Instagram ID likho.', 'instagram.regex' => 'Sahi Instagram ID likho, jaise mera_salon.',
-            'business_type.required' => 'Business type chuno.', 'budget.required' => 'Budget chuno.', 'timeline.required' => 'Ek option chuno.',
-            'consent.accepted' => 'Aage badhne ke liye is box par tick karo.',
+            'name.required' => 'Enter your name.',
+            'phone.required' => 'Enter your 10-digit WhatsApp number.', 'phone.regex' => 'Enter a valid 10-digit WhatsApp number.',
+            'instagram.required' => 'Enter your Instagram ID.', 'instagram.regex' => 'Enter a valid Instagram ID, like my_salon.',
+            'business_type.required' => 'Choose your business type.', 'budget.required' => 'Choose a budget.', 'timeline.required' => 'Choose an option.',
+            'consent.accepted' => 'Please tick this box to continue.',
         ]);
 
         return redirect()->signedRoute('audit.pay', AuditSales::order($data, $this->ad($request)));
@@ -75,14 +75,14 @@ class AuditController extends Controller
     {
         abort_unless(AuditSales::canPay(), 404);
         if ($order->paid_at) {
-            return response()->json(['message' => 'Yeh audit pehle hi paid hai. Dobara payment mat karo.'], 422);
+            return response()->json(['message' => 'This audit is already paid. Please do not pay again.'], 422);
         }
         try {
             return response()->json(AuditSales::checkout($order));
         } catch (Throwable $e) {
             report($e);
 
-            return response()->json(['message' => 'Payment page nahi khula. Thodi der baad dobara try karo.'], 422);
+            return response()->json(['message' => 'The payment page did not open. Please try again in a little while.'], 422);
         }
     }
 

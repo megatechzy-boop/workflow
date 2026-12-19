@@ -79,7 +79,7 @@ https://workflow.megatechzy.com. Setup, deploy steps and open items: `docs/DEV-N
   Cloudflare Turnstile there when `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` are set (Cloudflare down = the enquiry still goes in).
   `crm:delete-old` at 03:30 deletes a lead 2 years after the last enquiry of its number (with its repeats, history, follow-ups),
   never one made client or Won.
-  ₹499 Instagram audit (`AuditSales`, `AuditOrder`; public `/audit?utm_content=AD`, in Hinglish, opened from www.megatechzy.com/audit): the form makes a lead
+  ₹499 Instagram audit (`AuditSales`, `AuditOrder`; public `/audit?utm_content=AD`, opened from www.megatechzy.com/audit): the form makes a lead
   (website channel, "₹499 audit · Reel 1"; the same number unpaid within a day = same order), then Cashfree (order id `wfa_{id}_{random}`, same webhook as bills; test keys never on
   the live site), then the website's thank-you page. Paid = badge + history on the lead, Admin + assignee told, deadline 48 hours after the payment, a follow-up one day before it.
   Lead page: "Audit sent", Admin "Mark refunded" (the money goes back in Cashfree). Leads filter "₹499 audit" shows forms + paid per ad. Not in Billing.

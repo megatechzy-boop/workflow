@@ -66,7 +66,7 @@ class AuditOrderTest extends TestCase
         $this->assertSame(['website', '₹499 audit · Reel 1', $this->sam->id, '₹5,000 - ₹10,000'], [$lead->channel, $lead->source_detail, $lead->assigned_to, $lead->budget]);
         $this->assertTrue($lead->activities()->where('type', 'consent')->exists());
 
-        $this->get($this->payUrl($order))->assertOk()->assertSee('@glow.salon')->assertSee('Pay ₹499')->assertDontSee('Test mode')->assertDontSee('confirm nahi hua');
+        $this->get($this->payUrl($order))->assertOk()->assertSee('@glow.salon')->assertSee('Pay ₹499')->assertDontSee('Test mode')->assertDontSee('not confirmed yet');
         $this->postJson(URL::signedRoute('audit.checkout', $order))->assertOk()->assertExactJson(['session' => 'session_1', 'mode' => 'production']);
         $sent = Http::recorded(fn (Request $r) => $r->method() === 'POST')->sole()[0];
         $this->assertSame([499, '9822233344'], [$sent['order_amount'], $sent['customer_details']['customer_phone']]);
@@ -74,7 +74,7 @@ class AuditOrderTest extends TestCase
         $back = $sent['order_meta']['return_url'];
 
         // came back without paying
-        $this->get($back)->assertOk()->assertSee('confirm nahi hua')->assertSee('Pay ₹499');
+        $this->get($back)->assertOk()->assertSee('not confirmed yet')->assertSee('Pay ₹499');
         $this->assertNull($order->fresh()->paid_at);
 
         $this->markPaid($id);
@@ -166,7 +166,7 @@ class AuditOrderTest extends TestCase
         $order = AuditOrder::sole();
         $this->get($this->payUrl($order))->assertSee('Test mode')->assertSee('Pay ₹499');
         $this->app['env'] = 'production';
-        $this->get($this->payUrl($order))->assertOk()->assertSee('Online payment abhi band hai')->assertDontSee('Pay ₹499');
+        $this->get($this->payUrl($order))->assertOk()->assertSee('Online payment is not available')->assertDontSee('Pay ₹499');
         $this->app['env'] = 'testing';
         config(['services.cashfree.app_id' => null]);
         $this->postJson(URL::signedRoute('audit.checkout', $order))->assertNotFound();
@@ -209,7 +209,7 @@ class AuditOrderTest extends TestCase
     private function submit(array $data = []): TestResponse
     {
         return $this->post('/audit', $data + ['name' => 'Asha', 'phone' => '9822233344', 'instagram' => 'glow.salon', 'business_type' => 'Salon',
-            'budget' => '₹5,000 - ₹10,000', 'timeline' => 'Abhi', 'consent' => '1', 'ad' => '1D']);
+            'budget' => '₹5,000 - ₹10,000', 'timeline' => 'Right away', 'consent' => '1', 'ad' => '1D']);
     }
 
     private function payUrl(AuditOrder $order): string

@@ -13,7 +13,7 @@ class AuditOrder extends Model
 
     public const BUDGETS = ['Under ₹5,000', '₹5,000 - ₹10,000', '₹10,000 - ₹20,000', '₹20,000+'];
 
-    public const TIMELINES = ['Abhi', 'Is mahine', '1-3 mahine', 'Sirf audit chahiye'];
+    public const TIMELINES = ['Right away', 'This month', 'In 1-3 months', 'I only want the audit'];
 
     /** utm_content of the running ads → a name for the team */
     public const ADS = ['1D' => 'Reel 1', '1E' => 'Reel 2 (AI)', '2E' => 'Carousel (AI)'];
